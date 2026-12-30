@@ -203,7 +203,9 @@ function onInputKeydown(event: KeyboardEvent) {
 }
 
 async function choose(index: number) {
-  await search.select(index);
+  const selected = await search.select(index);
+  if (!selected || !isCompact.value) return;
+  await closePanel();
 }
 
 async function closePanel() {
