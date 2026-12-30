@@ -24,7 +24,7 @@ jobs:
           - name: macOS Universal
             # macos-latest 当前指向容量受限的 arm64 池；Universal 包可在 Intel
             # runner 上交叉编译 Apple Silicon 产物，避免排队超时后整条发布失败。
-            platform: macos-15-intel
+            platform: macos-26-intel
             args: --target universal-apple-darwin
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
           - name: Linux
