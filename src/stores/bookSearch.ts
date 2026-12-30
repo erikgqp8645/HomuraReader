@@ -41,6 +41,7 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
   const activeIndex = ref(-1);
   const activeHit = shallowRef<BookSearchHit | null>(null);
   const activeTarget = shallowRef<SearchTarget | null>(null);
+  const revealRevision = ref(0);
   const indexedUnits = ref(0);
   const sourceCompleted = ref(0);
   const sourceTotal = ref(0);
@@ -363,6 +364,7 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
         requiresColumn: location.requiresColumn,
         pdfRects: hit.pdfRects
       };
+      revealRevision.value++;
       return true;
     } finally {
       if (selection === selectionSequence) selectionInFlight = false;
@@ -377,6 +379,10 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
 
   function retainHighlightWhenCompactPanelCloses() {
     retainCompactOnClose = true;
+  }
+
+  function revealActive() {
+    if (activeTarget.value) revealRevision.value++;
   }
 
   function closePanel() {
@@ -437,6 +443,7 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
     activeIndex,
     activeHit,
     activeTarget,
+    revealRevision,
     indexedUnits,
     sourceCompleted,
     sourceTotal,
@@ -453,6 +460,7 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
     endSearch,
     select,
     step,
+    revealActive,
     retainHighlightWhenCompactPanelCloses,
     resetSession
   };

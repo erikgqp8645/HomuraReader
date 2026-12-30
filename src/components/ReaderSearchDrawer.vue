@@ -10,8 +10,8 @@
     :title="t('搜索本书')"
     :close-label="t('关闭正文搜索')"
     body-class="reader-search-body"
-    @close="search.closePanel()"
-    @cancel="search.closePanel()"
+    @close="closePanel"
+    @cancel="closePanel"
     @opened="focusInput"
   >
     <template #status>
@@ -198,15 +198,19 @@ function onInputKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
-    search.closePanel();
+    void closePanel();
   }
 }
 
 async function choose(index: number) {
-  const selected = await search.select(index);
-  if (!selected || !isCompact.value) return;
-  search.retainHighlightWhenCompactPanelCloses();
+  await search.select(index);
+}
+
+async function closePanel() {
+  if (isCompact.value && search.activeHit) search.retainHighlightWhenCompactPanelCloses();
   search.closePanel();
+  await nextTick();
+  requestAnimationFrame(() => search.revealActive());
 }
 
 watch(() => search.query, () => {

@@ -14,6 +14,7 @@ import { onBeforeUnmount, onMounted, shallowRef, watch, type PropType } from 'vu
 import { useBookSearchStore } from '../stores/bookSearch.ts';
 import { useReaderStore } from '../stores/reader.ts';
 import {
+  scrollSearchMatchIntoView,
   resolveTextSearchMatch,
   searchRectsToOverlay
 } from '../services/bookSearchHighlight.ts';
@@ -53,7 +54,16 @@ function pdfOverlayBoxes(targetPageIndex: number, viewport: HTMLElement, viewpor
     imageRect.bottom < viewportRect.top
     || imageRect.top > viewportRect.bottom
   )) {
-    image.scrollIntoView({ block: 'center', behavior: 'auto' });
+    const scrollRoot = image.closest<HTMLElement>('[data-reader-scroll]');
+    if (scrollRoot) {
+      const rootRect = scrollRoot.getBoundingClientRect();
+      const top = Math.max(0, Math.min(
+        Math.max(0, scrollRoot.scrollHeight - scrollRoot.clientHeight),
+        scrollRoot.scrollTop + imageRect.top - rootRect.top - scrollRoot.clientHeight * 0.32
+      ));
+      if (typeof scrollRoot.scrollTo === 'function') scrollRoot.scrollTo({ top, behavior: 'auto' });
+      else scrollRoot.scrollTop = top;
+    }
   }
   const normalized = imageRect.height / Math.max(1, image.naturalHeight || imageRect.height);
   // img 的盒模型可能比 object-fit 后的实际图像宽；按原始宽高比重新求内容区域。
@@ -102,8 +112,10 @@ function resolveHighlight() {
     return;
   }
   if (match.hasOffscreenRect && reader.layoutConfig.direction === 'vertical') {
-    const anchor = match.range.startContainer.parentElement;
-    anchor?.scrollIntoView({ block: 'center', behavior: 'auto' });
+    if (scrollSearchMatchIntoView(match)) {
+      scheduleResolve();
+      return;
+    }
   }
   boxes.value = searchRectsToOverlay(match.rects, viewportRect);
 }
@@ -117,7 +129,7 @@ function scheduleResolve() {
 function retryResolve() {
   clearRetryTimers();
   scheduleResolve();
-  for (const [index, delay] of [60, 180, 480].entries()) {
+  for (const [index, delay] of [60, 180, 480, 900].entries()) {
     retryTimers[index] = setTimeout(scheduleResolve, delay);
   }
 }
@@ -133,6 +145,7 @@ function onViewportMutation(records: MutationRecord[]) {
 watch(
   () => [
     search.activeTarget,
+    search.revealRevision,
     reader.currentIndex,
     reader.activeBufferSlot,
     reader.layoutConfig.direction,

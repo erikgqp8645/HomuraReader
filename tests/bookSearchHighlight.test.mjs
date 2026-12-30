@@ -22,6 +22,7 @@ window.Range.prototype.getClientRects = () => [new window.DOMRect(20, 30, 40, 16
 window.Range.prototype.getBoundingClientRect = () => new window.DOMRect(20, 30, 40, 16);
 
 const {
+  scrollSearchMatchIntoView,
   resolveTextSearchMatch,
   resolveTextSearchMatchInRoot,
   searchRectsToOverlay
@@ -69,4 +70,27 @@ test('多栏 EPUB 可直接在打开且已挂载的 ShadowRoot 内定位', () =>
   assert.ok(match);
   assert.equal(match.range.toString(), '目标文字');
   host.remove();
+});
+
+test('滚动阅读直接按命中位置计算滚动容器位置，不依赖 scrollIntoView 抢占动画', () => {
+  const root = document.createElement('div');
+  root.setAttribute('data-reader-scroll', '');
+  root.innerHTML = '<p id="target">目标正文</p>';
+  root.style.scrollPaddingTop = '16px';
+  Object.defineProperties(root, {
+    scrollTop: { value: 100, writable: true },
+    clientHeight: { value: 600 },
+    scrollHeight: { value: 2000 }
+  });
+  root.getBoundingClientRect = () => new window.DOMRect(0, 100, 400, 600);
+  let requestedTop = -1;
+  root.scrollTo = options => { requestedTop = options.top; };
+  document.body.appendChild(root);
+
+  const range = document.createRange();
+  range.selectNodeContents(root.querySelector('#target').firstChild);
+  range.getBoundingClientRect = () => new window.DOMRect(20, 500, 80, 20);
+  assert.equal(scrollSearchMatchIntoView({ range, rects: [], hasOffscreenRect: true }), true);
+  assert.equal(requestedTop, 292);
+  root.remove();
 });

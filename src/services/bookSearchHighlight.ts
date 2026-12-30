@@ -146,3 +146,37 @@ export function searchRectsToOverlay(
     height: rect.height + 2
   }));
 }
+
+/**
+ * 直接把命中位置滚到阅读容器上部，避免移动端同时存在章节平滑滚动时被覆盖。
+ * Shadow DOM 内节点需要先经 host 找到轻 DOM 中的滚动容器。
+ */
+export function scrollSearchMatchIntoView(match: DomSearchMatch): boolean {
+  const start = match.range.startContainer;
+  const element = start.nodeType === 1 ? start as Element : start.parentElement;
+  if (!element) return false;
+  let scrollRoot = element.closest<HTMLElement>('[data-reader-scroll]');
+  if (!scrollRoot) {
+    const root = element.getRootNode();
+    if ('host' in root && root.host instanceof Element) {
+      scrollRoot = root.host.closest<HTMLElement>('[data-reader-scroll]');
+    }
+  }
+  const targetRect = match.range.getBoundingClientRect();
+  if (!scrollRoot || targetRect.height <= 0) return false;
+  const rootRect = scrollRoot.getBoundingClientRect();
+  const paddingTop = parseFloat(getComputedStyle(scrollRoot).scrollPaddingTop) || 0;
+  const readingOffset = Math.max(72, scrollRoot.clientHeight * 0.32);
+  const desiredTop = scrollRoot.scrollTop
+    + targetRect.top - rootRect.top
+    - paddingTop
+    - readingOffset;
+  const maxTop = Math.max(0, scrollRoot.scrollHeight - scrollRoot.clientHeight);
+  const top = Math.max(0, Math.min(maxTop, desiredTop));
+  if (typeof scrollRoot.scrollTo === 'function') {
+    scrollRoot.scrollTo({ top, behavior: 'auto' });
+  } else {
+    scrollRoot.scrollTop = top;
+  }
+  return true;
+}
