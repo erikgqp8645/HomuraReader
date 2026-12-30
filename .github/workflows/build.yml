@@ -103,8 +103,7 @@ jobs:
   android:
     name: Build (Android APK)
     runs-on: ubuntu-latest
-    # 等桌面端跑完，tag 推送时草稿 Release 已经存在，APK 才能附上去
-    needs: build
+    # Android 独立构建，避免某个桌面平台排队或失败时整条 APK 发布流程被跳过。
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -322,11 +321,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # 找不到对应 tag 的 Release 直接报错退出：之前 gh 找不到对象时会静默成功，
-          # 导致 APK 没被挂上去而整条流水线仍是绿的。
+          # 桌面任务可能仍在运行或未成功创建草稿，Android 在需要时兜底创建。
           if ! gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
-            echo "::error::draft release for ${GITHUB_REF_NAME} not found, cannot attach APK"
-            exit 1
+            gh release create "${GITHUB_REF_NAME}" \
+              --draft \
+              --title "HOMURA v${GITHUB_REF_NAME#v}" \
+              --notes "HOMURA Reader ${GITHUB_REF_NAME#v}" \
+              > /dev/null || gh release view "${GITHUB_REF_NAME}" > /dev/null
           fi
           gh release upload "${GITHUB_REF_NAME}" \
             "$APK_ARM64_PATH" "$APK_ARMV7_PATH" --clobber
