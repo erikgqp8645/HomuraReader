@@ -15,6 +15,7 @@ export const shelfFormatFilters = [
   { value: 'mobi', label: 'MOBI' },
   { value: 'azw3', label: 'AZW3' },
   { value: 'chm', label: 'CHM' },
+  { value: 'docx', label: 'DOCX' },
   { value: 'txt', label: 'TXT' },
   { value: 'markdown', label: 'Markdown' },
   { value: 'images', label: '图片' }
@@ -79,7 +80,7 @@ export function bookShelfCategory(book: Book) {
   const format = resolveBookFormat(book);
   if (format === 'pdf') return 'other';
   if (book.type === 'manga') return 'manga';
-  if (['epub', 'txt', 'markdown', 'mobi', 'azw3', 'chm'].includes(format as string) || ['novel', 'epub'].includes(book.type as string)) return 'novel';
+  if (['epub', 'txt', 'markdown', 'mobi', 'azw3', 'chm', 'docx'].includes(format as string) || ['novel', 'epub'].includes(book.type as string)) return 'novel';
   return 'other';
 }
 

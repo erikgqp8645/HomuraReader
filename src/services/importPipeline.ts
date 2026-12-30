@@ -455,6 +455,7 @@ export function buildImportTasks(files: File[]): ImportTask[] {
   addFileTasks(files.filter((f: File) => /\.(cbz|zip)$/i.test(f.name)), 'archive');
   addFileTasks(files.filter((f: File) => /\.(mobi|prc|azw|azw3|kf8)$/i.test(f.name)), 'mobi', false);
   addFileTasks(files.filter((f: File) => /\.chm$/i.test(f.name)), 'chm', false);
+  addFileTasks(files.filter((f: File) => /\.docx$/i.test(f.name)), 'docx', false);
   addFileTasks(files.filter((f: File) => /\.md$/i.test(f.name)), 'markdown');
   addFileTasks(files.filter((f: File) => /\.txt$/i.test(f.name)), 'txt');
 
@@ -1363,7 +1364,10 @@ export async function prepareImportTask(
   else if (task.kind === 'pdf') prepared = await preparePdfTask(task, metrics, ports);
   else if (task.kind === 'mobi') prepared = await prepareMobiTask(task, metrics, ports);
   else if (task.kind === 'chm') prepared = await prepareChmTask(task, metrics, ports);
-  else if (task.kind === 'markdown') {
+  else if (task.kind === 'docx') {
+    const { parseDocxFile } = await import('./parsers.ts');
+    prepared = await prepareParsedTask(task, parseDocxFile, metrics, 'DOCX', ports);
+  } else if (task.kind === 'markdown') {
     const { parseMarkdownFile } = await import('./parsers.ts');
     prepared = await prepareParsedTask(task, parseMarkdownFile, metrics, 'Markdown', ports);
   } else if (task.kind === 'txt') {

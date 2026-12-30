@@ -72,6 +72,7 @@ const FORMAT_BY_ID_PREFIX = [
   ['mobi_', 'mobi'],
   ['azw3_', 'azw3'],
   ['chm_', 'chm'],
+  ['docx_', 'docx'],
   ['md_', 'markdown'],
   ['txt_', 'txt'],
   ['img_', 'images']

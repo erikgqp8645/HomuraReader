@@ -143,6 +143,7 @@ const typeLabel = computed(() => {
   if (format === 'mobi') return 'MOBI';
   if (format === 'azw3') return 'AZW3';
   if (format === 'chm') return 'CHM';
+  if (format === 'docx') return 'DOCX';
   if (format === 'markdown') return 'MD';
   if (format === 'txt') return 'TXT';
   return book.type === 'manga' ? t('漫画') : (book.type === 'epub' ? 'EPUB' : t('轻小说'));

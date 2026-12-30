@@ -82,6 +82,7 @@ const badgeText = computed(() => {
   if (format === 'mobi') return 'MOBI';
   if (format === 'azw3') return 'AZW3';
   if (format === 'chm') return 'CHM';
+  if (format === 'docx') return 'DOCX';
   if (format === 'markdown') return 'MD';
   if (format === 'txt') return 'TXT';
   return props.book.type === 'manga' ? t('漫画') : (props.book.type === 'epub' ? 'EPUB' : t('小说'));

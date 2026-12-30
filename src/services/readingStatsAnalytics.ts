@@ -206,6 +206,7 @@ const FORMAT_LABELS: Record<string, { label: string; translatable: boolean }> = 
   mobi: { label: 'MOBI', translatable: false },
   azw3: { label: 'AZW3', translatable: false },
   chm: { label: 'CHM', translatable: false },
+  docx: { label: 'DOCX', translatable: false },
   txt: { label: 'TXT', translatable: false },
   markdown: { label: 'Markdown', translatable: false },
   images: { label: '图片', translatable: true }

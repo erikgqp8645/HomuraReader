@@ -42,6 +42,7 @@ import {
   parseCbzNativeArchive,
   parseChmFileLazy,
   parseChmNativeArchive,
+  parseDocxFile,
   parseEpubFileLazy,
   parseMarkdownFile,
   parseMobiFileLazy,
@@ -469,13 +470,14 @@ function parseStoredFile(file: File, { skipPdfCover, ...options }: { id?: string
   if (/\.(cbz|zip)$/i.test(file.name)) return parseCbzFileLazy(file, options);
   if (/\.(mobi|prc|azw|azw3|kf8)$/i.test(file.name)) return parseMobiFileLazy(file);
   if (/\.chm$/i.test(file.name)) return parseChmFileLazy(file, options);
+  if (/\.docx$/i.test(file.name)) return parseDocxFile(file);
   if (/\.md$/i.test(file.name)) return parseMarkdownFile(file);
   if (/\.txt$/i.test(file.name)) return parseTxtFile(file);
   return null;
 }
 
 function isStoredFileFormatSupported(file: File) {
-  return /\.(epub|pdf|cbz|zip|mobi|prc|azw|azw3|kf8|chm|md|txt)$/i.test(file.name);
+  return /\.(epub|pdf|cbz|zip|mobi|prc|azw|azw3|kf8|chm|docx|md|txt)$/i.test(file.name);
 }
 
 async function resolveFolderFiles(source: BookSource, signal?: AbortSignal) {

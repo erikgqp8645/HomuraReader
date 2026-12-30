@@ -234,6 +234,7 @@ fn is_supported_import_name(name: &str) -> bool {
                 | "azw3"
                 | "kf8"
                 | "chm"
+                | "docx"
                 | "cbz"
                 | "zip"
                 | "txt"
@@ -700,6 +701,17 @@ mod tests {
 
         let _ = fs::remove_dir_all(data_root);
         let _ = fs::remove_dir_all(source_root);
+    }
+
+    #[test]
+    fn accepts_docx_as_a_regular_import_file() {
+        assert!(is_supported_import_name("report.docx"));
+        assert!(is_supported_import_name("REPORT.DOCX"));
+        assert!(!is_supported_import_name("legacy.doc"));
+        assert_eq!(
+            import_file_limit("report.docx").0,
+            MAX_IMPORT_FILE_BYTES
+        );
     }
 
     #[test]

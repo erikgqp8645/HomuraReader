@@ -33,7 +33,7 @@ export const SMART_STORAGE_LIMITS = Object.freeze({
   archiveSummaryStoreName: 'archiveSummaries'
 });
 
-export type ManagedNovelFormat = 'txt' | 'markdown' | 'epub' | 'mobi' | 'azw3' | 'chm';
+export type ManagedNovelFormat = 'txt' | 'markdown' | 'docx' | 'epub' | 'mobi' | 'azw3' | 'chm';
 
 export interface ManagedNovelChapter {
   title?: string;
@@ -326,7 +326,7 @@ function utf8Bytes(value: string) {
  */
 export function serializeManagedNovelSource(input: ManagedNovelSourceInput, now = Date.now()): ManagedNovelSourcePayloadV1 {
   if (!input || typeof input !== 'object') throw new Error('小说存档格式无效');
-  if (!['txt', 'markdown', 'epub', 'mobi', 'azw3', 'chm'].includes(input.format)) throw new Error('不支持的小说格式');
+  if (!['txt', 'markdown', 'docx', 'epub', 'mobi', 'azw3', 'chm'].includes(input.format)) throw new Error('不支持的小说格式');
   const sourceFingerprint = normalizeText(input.sourceFingerprint, '内容指纹');
   if (!Array.isArray(input.chapters) || input.chapters.length === 0) throw new Error('小说至少需要一个章节');
   const chapters = input.chapters.map(normalizedChapter);
@@ -365,7 +365,7 @@ function assertManagedNovelSource(value: unknown): ManagedNovelSourcePayloadV1 {
   if (archive.kind !== 'homura-managed-novel' || archive.schemaVersion !== 1 || archive.serializerVersion !== 1) {
     throw new Error('小说存档版本不受支持');
   }
-  if (!['txt', 'markdown', 'epub', 'mobi', 'azw3', 'chm'].includes(String(archive.format))) throw new Error('小说存档格式无效');
+  if (!['txt', 'markdown', 'docx', 'epub', 'mobi', 'azw3', 'chm'].includes(String(archive.format))) throw new Error('小说存档格式无效');
   if (typeof archive.sourceFingerprint !== 'string' || !archive.sourceFingerprint.trim()) throw new Error('小说存档缺少内容指纹');
   if (!Array.isArray(archive.chapters) || archive.chapters.length === 0) throw new Error('小说存档缺少章节');
   if (!Array.isArray(archive.assets)) throw new Error('小说存档资源列表无效');

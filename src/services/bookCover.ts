@@ -25,7 +25,7 @@ export function setRemoteCoverLoader(loader: RemoteCoverLoader | null) {
 export function canLoadBookCover(book: BookMetadata) {
   if (hasStoredBookCover(book)) return true;
   return !!remoteCoverLoader && book.remote === true && book.remoteShelf === true
-    && book.format !== 'txt' && book.format !== 'markdown';
+    && book.format !== 'txt' && book.format !== 'markdown' && book.format !== 'docx';
 }
 
 interface CoverRequest {

@@ -16,7 +16,7 @@ import { escapeHtml } from './utils.ts';
 const MAX_EMBEDDED_ASSET_BYTES = 64 * 1024 * 1024;
 
 export function canStoreManagedNovel(book: Book) {
-  return (book.format === 'txt' || book.format === 'markdown' || book.format === 'mobi' || book.format === 'azw3' || book.format === 'epub' || book.format === 'chm')
+  return (book.format === 'txt' || book.format === 'markdown' || book.format === 'docx' || book.format === 'mobi' || book.format === 'azw3' || book.format === 'epub' || book.format === 'chm')
     && (book.type === 'novel' || book.type === 'epub')
     && book.epubFixedLayout !== true
     && !!book.chapters?.length
@@ -124,7 +124,7 @@ export function applyManagedNovel(book: Book, value: unknown): ManagedNovelSourc
       sourceChapterIndex: chapter.sourceChapterIndex
     };
   });
-  if (archive.format === 'azw3' || archive.format === 'mobi' || archive.format === 'epub' || archive.format === 'chm') {
+  if (archive.format === 'azw3' || archive.format === 'mobi' || archive.format === 'epub' || archive.format === 'chm' || archive.format === 'docx') {
     const sanitizeReflow = archive.format === 'chm'
       ? (html: string) => normalizeChmHtml(sanitizeEpubHtml(html))
       : sanitizeEpubHtml;

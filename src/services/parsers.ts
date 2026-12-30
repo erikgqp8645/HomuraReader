@@ -9,6 +9,7 @@ import type { Book, RangeSource } from '../types.ts';
 import { NATIVE_TEXT_MAX_BYTES, decodeTxtBytesAsync } from './textEncoding.ts';
 import { splitTxtChapters } from './txtParserCore.ts';
 import { resolveMarkdownChapters, splitMarkdownChapters } from './markdown.ts';
+import { parseDocxContainer } from './docxParser.ts';
 import {
   MobiError,
   parseMobiFileData,
@@ -201,6 +202,29 @@ export async function parseMarkdownFile(mdFile: File) {
     };
   } catch (err) {
     console.warn('[HOMURA] Markdown 文件读取失败', err);
+    return null;
+  }
+}
+
+// ---- DOCX：读取段落、标题、列表、表格与内嵌位图，统一输出文字书管道 ----
+
+export async function parseDocxFile(docxFile: File) {
+  try {
+    const fallbackTitle = docxFile.name.replace(/\.docx$/i, '');
+    const parsed = await parseDocxContainer(docxFile, fallbackTitle);
+    return {
+      id: 'docx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      type: 'novel',
+      format: 'docx',
+      title: parsed.title?.trim() || fallbackTitle,
+      author: parsed.author?.trim() || '',
+      cover: null,
+      coverBlob: null,
+      chapters: parsed.chapters,
+      pageCount: parsed.chapters.length
+    };
+  } catch (err) {
+    console.warn('[HOMURA] DOCX 文件读取失败', err);
     return null;
   }
 }
