@@ -20,6 +20,7 @@
       >
         <img
           :data-lazy-index="idx"
+          :data-reader-page-index="idx"
           :width="p.imageWidth || undefined"
           :height="p.imageHeight || undefined"
           class="manga-page-img block h-full object-contain bg-[var(--bg-card)] select-none"
@@ -118,7 +119,7 @@ import { applyTtsHighlight, clearTtsHighlights, collectActiveTtsHighlightRects, 
 import { decodePageImage, releaseDistantPageUrls, type MangaPageItem } from '../services/pagination.ts';
 import { shouldUseEpubShadow, resolveEpubUserOptions } from '../services/epubColumns.ts';
 import type { EpubUserOverrideOptions } from '../services/epubCss.ts';
-import { resolveProseStyle } from '../services/readerLayout.ts';
+import { resolveProseStyle, resolveReaderMetrics } from '../services/readerLayout.ts';
 import { WebtoonPageHeights } from '../services/webtoonPageHeights.ts';
 import { logRuntimeOperation } from '../services/runtimeLogs.ts';
 import { decodeVisibleReaderImages, standaloneCover } from '../services/readerTransition.ts';
@@ -585,10 +586,30 @@ let boundsObserver: ResizeObserver | null = null;
 let novelContentObserver: ResizeObserver | null = null;
 let enhanceGeneration = 0;
 
-const novelContentStyle = computed(() => ({
-  ...resolveProseStyle(reader.layoutConfig),
-  maxWidth: NOVEL_SCROLL_WIDTHS[String(reader.layoutConfig.pageMargin)] ?? NOVEL_SCROLL_WIDTHS.normal
-}));
+const novelContentStyle = computed(() => {
+  const prose = resolveProseStyle(reader.layoutConfig);
+  const hasCustomMargins = reader.layoutConfig.pageMarginLeft != null || reader.layoutConfig.pageMarginRight != null;
+  if (!hasCustomMargins) {
+    return {
+      ...prose,
+      maxWidth: NOVEL_SCROLL_WIDTHS[String(reader.layoutConfig.pageMargin)] ?? NOVEL_SCROLL_WIDTHS.normal
+    };
+  }
+  const viewportWidth = scrollRoot.value?.clientWidth || window.innerWidth || 1024;
+  const metrics = resolveReaderMetrics({
+    width: viewportWidth,
+    height: scrollRoot.value?.clientHeight || window.innerHeight || 800,
+    layout: reader.layoutConfig,
+    compact: window.innerWidth < 900
+  });
+  return {
+    ...prose,
+    width: `calc(100% - ${metrics.padLeft + metrics.padRight}px)`,
+    maxWidth: 'none',
+    marginInlineStart: `${metrics.padLeft}px`,
+    marginInlineEnd: `${metrics.padRight}px`
+  };
+});
 const isManga = computed(() => reader.currentBook && reader.currentBook.type === 'manga');
 const mangaHeights = shallowRef(new WebtoonPageHeights(0, () => 0));
 const mangaHeightRevision = shallowRef(0);
@@ -1494,6 +1515,8 @@ watch(
     reader.layoutConfig.latinFontFamily,
     reader.layoutConfig.lineHeight,
     reader.layoutConfig.pageMargin,
+    reader.layoutConfig.pageMarginLeft,
+    reader.layoutConfig.pageMarginRight,
     theme.readerSurfaceMode,
     theme.surfaceMode,
     theme.effectiveSurfaceMode,

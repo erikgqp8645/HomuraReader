@@ -73,11 +73,15 @@ const props = withDefaults(defineProps<{
   latinFontFamily: string;
   lineHeight: string;
   pageMargin: string;
+  pageMarginLeft?: number | null;
+  pageMarginRight?: number | null;
   verticalText?: boolean;
   fontSummary?: string;
   bookExcerpt?: string;
 }>(), {
   verticalText: false,
+  pageMarginLeft: null,
+  pageMarginRight: null,
   fontSummary: '',
   bookExcerpt: ''
 });
@@ -98,6 +102,9 @@ const mixedFontStack = computed(() => resolveFontStack(props.fontFamily, props.l
 const lineHeightRatio = computed(() => resolveLineHeight(props.lineHeight));
 
 const marginLabel = computed(() => {
+  if (props.pageMarginLeft !== null || props.pageMarginRight !== null) {
+    return `${previewMarginPx.value.left} / ${previewMarginPx.value.right} px`;
+  }
   const matched = READER_MARGIN_OPTIONS.find(option => option.value === props.pageMargin);
   return matched ? t(matched.label) : t('标准');
 });
@@ -119,12 +126,18 @@ const previewBlack = computed(() => (
     : undefined
 ));
 
-const previewMarginPx = computed(() => (
-  props.pageMargin === 'narrow' ? '12px' : props.pageMargin === 'wide' ? '30px' : '20px'
-));
+const previewMarginPx = computed(() => {
+  const fallback = props.pageMargin === 'narrow' ? 72 : props.pageMargin === 'wide' ? 180 : 120;
+  const scaled = (width: number | null) => `${Math.min(44, Math.max(4, Math.round((width ?? fallback) / 6)))}px`;
+  return {
+    left: scaled(props.pageMarginLeft),
+    right: scaled(props.pageMarginRight)
+  };
+});
 
 const stageStyle = computed(() => ({
-  '--preview-margin-x': previewMarginPx.value
+  '--preview-margin-left': previewMarginPx.value.left,
+  '--preview-margin-right': previewMarginPx.value.right
 }));
 
 const contentStyle = computed(() => ({
@@ -136,7 +149,7 @@ function toggleSampleSource() {
   preferExcerpt.value = !preferExcerpt.value;
 }
 
-watch(() => props.pageMargin, (next, prev) => {
+watch(() => [props.pageMargin, props.pageMarginLeft, props.pageMarginRight], (next, prev) => {
   if (!prev || next === prev || props.verticalText) return;
   marginPulse.value = true;
   if (marginPulseTimer) clearTimeout(marginPulseTimer);
@@ -271,7 +284,7 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: var(--preview-margin-x);
+  width: var(--preview-margin-left);
   pointer-events: none;
   background: transparent;
   transition:
@@ -299,6 +312,7 @@ onBeforeUnmount(() => {
 }
 
 .typography-margin-guide.is-right {
+  width: var(--preview-margin-right);
   right: 0;
 }
 
@@ -318,7 +332,7 @@ onBeforeUnmount(() => {
 .typography-preview-content {
   position: relative;
   height: 100%;
-  padding: 13px var(--preview-margin-x) 16px;
+  padding: 13px var(--preview-margin-right) 16px var(--preview-margin-left);
   overflow: hidden;
   transition: padding-inline 220ms var(--md-ease-emphasized);
 }
@@ -388,7 +402,7 @@ onBeforeUnmount(() => {
   }
 
   .typography-preview-content {
-    padding: 11px var(--preview-margin-x) 14px;
+    padding: 11px var(--preview-margin-right) 14px var(--preview-margin-left);
   }
 
   .typography-preview-stage.is-vertical .typography-preview-content {

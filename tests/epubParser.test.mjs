@@ -19,6 +19,7 @@ import {
   createEpubColumnPaginator,
   epubColumnTransform,
   hasEpubShadowContent,
+  hasVerticalEpubWritingMode,
   mountEpubScrollChapterDom,
   resolveEpubColumnGeometry,
   shouldUseEpubColumns,
@@ -1359,6 +1360,29 @@ test('shouldUseEpubColumns 仅对具备 shadowHtml 的流式翻页 EPUB 生效',
   assert.equal(shouldUseEpubColumns(legacyMock, { direction: 'ltr' }), false);
   assert.equal(shouldUseEpubColumns(txtBook, { direction: 'ltr' }), false);
   assert.equal(shouldUseEpubColumns(mangaBook, { direction: 'ltr' }), false);
+});
+
+test('原书 CSS 声明竖排时识别为竖排，后续显式横排覆盖则识别为横排', () => {
+  const verticalBook = {
+    type: 'epub',
+    format: 'epub',
+    epubStyleSheets: {
+      main: 'body { -webkit-writing-mode: vertical-rl; -ms-writing-mode: tb-rl; writing-mode: vertical-rl; }'
+    },
+    chapters: [{ shadowHtml: '<p>竖排正文。</p>' }]
+  };
+  assert.equal(hasVerticalEpubWritingMode(verticalBook), true);
+  assert.equal(hasVerticalEpubWritingMode({
+    ...verticalBook,
+    epubStyleSheets: {
+      main: 'body { writing-mode: vertical-rl; } body { writing-mode: horizontal-tb; }'
+    }
+  }), false);
+  assert.equal(hasVerticalEpubWritingMode({
+    ...verticalBook,
+    epubStyleSheets: {},
+    chapters: [{ shadowHtml: '<div style="writing-mode: vertical-rl">竖排正文。</div>' }]
+  }), true);
 });
 
 test('resolveEpubColumnGeometry 与 epubColumnTransform 正确计算横排与竖排跨栏位移', () => {

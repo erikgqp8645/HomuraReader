@@ -66,6 +66,8 @@
           :latin-font-family="config.latinFontFamily"
           :line-height="config.lineHeight"
           :page-margin="config.pageMargin"
+          :page-margin-left="config.pageMarginLeft"
+          :page-margin-right="config.pageMarginRight"
           :vertical-text="config.verticalText && !isVertical"
           :font-summary="fontSummary"
           :book-excerpt="previewBookExcerpt"
@@ -108,7 +110,23 @@
             </span>
           </button>
           <SettingsSelectRow :label="t('行距')" :model-value="config.lineHeight" :options="lineHeightOptions" @update:model-value="value => reader.setLineHeight(String(value))" />
-          <SettingsSelectRow :label="t('页边距')" :model-value="config.pageMargin" :options="pageMarginOptions" @update:model-value="value => reader.setPageMargin(String(value))" />
+        </section>
+
+        <section class="reader-settings-card reader-settings-margins" aria-labelledby="reader-margin-label">
+          <div class="reader-settings-row-head">
+            <h3 id="reader-margin-label">
+              {{ t('左右留白') }}
+              <MdInfoHint :label="t('左右留白')">{{ t('分别调整正文与纸页两侧之间的距离，按本书保存。') }}</MdInfoHint>
+            </h3>
+            <span class="font-mono tabular-nums">{{ effectiveMarginLeft }} / {{ effectiveMarginRight }} px</span>
+          </div>
+          <ReaderMarginControls
+            :left="effectiveMarginLeft"
+            :right="effectiveMarginRight"
+            :max="marginSliderMax"
+            @update:left="value => setMarginSide('left', value)"
+            @update:right="value => setMarginSide('right', value)"
+          />
         </section>
       </template>
 
@@ -241,8 +259,9 @@ import { computed, nextTick, ref, shallowRef, watch, useTemplateRef, onBeforeUnm
 import { useReaderStore, WEBTOON_FIT_LABELS, NOVEL_FONT_MIN, NOVEL_FONT_MAX, NOVEL_FONT_STEP } from '../stores/reader.ts';
 import {
   READER_LINE_HEIGHT_OPTIONS,
-  READER_MARGIN_OPTIONS,
+  READER_MARGIN_SLIDER_MAX,
   extractInstalledFontName,
+  resolveReaderMetrics,
   resolveFontLabel
 } from '../services/readerLayout.ts';
 import { isAndroid } from '../services/platform.ts';
@@ -260,6 +279,7 @@ import SurfaceModePreview from './SurfaceModePreview.vue';
 import TransitionModePreview from './TransitionModePreview.vue';
 import TypographyPreviewCard from './TypographyPreviewCard.vue';
 import SettingsSelectRow from './SettingsSelectRow.vue';
+import ReaderMarginControls from './ReaderMarginControls.vue';
 import ReaderFontContent from './ReaderFontContent.vue';
 import MdIcon from './MdIcon.vue';
 import MdIconButton from './MdIconButton.vue';
@@ -278,10 +298,30 @@ const { t } = useI18n();
 const reader = useReaderStore();
 const ui = useUiStore();
 const settings = useSettingsStore();
-const { isPhone, isCompact } = useViewport();
+const { width: viewportWidth, isPhone, isCompact } = useViewport();
 const config = reader.layoutConfig;
 const lineHeightOptions = READER_LINE_HEIGHT_OPTIONS.map(option => ({ value: option.value, label: option.label }));
-const pageMarginOptions = READER_MARGIN_OPTIONS.map(option => ({ value: option.value, label: option.label }));
+const effectiveMargins = computed(() => {
+  const stage = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[data-reader-stage]') : null;
+  return resolveReaderMetrics({
+    width: stage?.clientWidth || viewportWidth.value,
+    height: stage?.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 800),
+    layout: config as Parameters<typeof resolveReaderMetrics>[0]['layout'],
+    compact: isCompact.value
+  });
+});
+const effectiveMarginLeft = computed(() => effectiveMargins.value.marginLeft);
+const effectiveMarginRight = computed(() => effectiveMargins.value.marginRight);
+const marginSliderMax = computed(() => Math.max(
+  READER_MARGIN_SLIDER_MAX,
+  Math.ceil(Math.max(effectiveMarginLeft.value, effectiveMarginRight.value) / 20) * 20
+));
+
+function setMarginSide(side: 'left' | 'right', value: number) {
+  const nextLeft = side === 'left' ? value : effectiveMarginLeft.value;
+  const nextRight = side === 'right' ? value : effectiveMarginRight.value;
+  reader.setPageMargins(nextLeft, nextRight);
+}
 const fontDisplayName = computed(() => {
   const info = resolveFontLabel(config.fontFamily);
   return info.translate ? t(info.text) : info.text;

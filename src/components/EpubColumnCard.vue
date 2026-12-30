@@ -19,6 +19,7 @@ import { onBeforeUnmount, onMounted, shallowRef, watch, type PropType } from 'vu
 import { useReaderStore } from '../stores/reader.ts';
 import { useThemeStore } from '../stores/theme.ts';
 import { useTtsStore } from '../stores/tts.ts';
+import { useBookSearchStore } from '../stores/bookSearch.ts';
 import {
   applyEpubShadowStyles,
   epubColumnTransform,
@@ -32,6 +33,7 @@ import {
   clearTtsHighlights,
   resolveEpubColumnIndexForElement
 } from '../services/ttsHighlight.ts';
+import { resolveTextSearchMatchInRoot } from '../services/bookSearchHighlight.ts';
 import type { ReaderPage } from '../types.ts';
 
 const props = defineProps({
@@ -45,6 +47,7 @@ const emit = defineEmits<{
 const reader = useReaderStore();
 const theme = useThemeStore();
 const tts = useTtsStore();
+const bookSearch = useBookSearchStore();
 const hostRef = shallowRef<HTMLElement | null>(null);
 
 let shadowRoot: ShadowRoot | null = null;
@@ -56,6 +59,27 @@ let resizeObserver: ResizeObserver | null = null;
 let cachedGeometry: EpubColumnGeometry | null = null;
 let lastAppliedHighlightKey = '';
 let lastHighlightResult: { chapterIndex: number; columnIndex?: number; found: boolean } | null = null;
+let lastSearchLocationKey = '';
+
+function syncSearchColumn() {
+  const host = hostRef.value;
+  const target = bookSearch.activeTarget;
+  if (!host || !shadowRoot || !columnsEl || !cachedGeometry || !target?.requiresColumn) return;
+  if (target.kind !== 'text' || Number(target.chapterIndex) !== Number(props.page.chapterIndex)) return;
+  const key = `${target.revision}|${target.chapterIndex}|${target.compactOffset}|${target.compactText}`;
+  if (!props.activeSlot || key === lastSearchLocationKey) return;
+  const match = resolveTextSearchMatchInRoot(shadowRoot, target, host);
+  const anchor = match?.range.startContainer.parentElement;
+  if (!anchor) return;
+  lastSearchLocationKey = key;
+  const columnIndex = resolveEpubColumnIndexForElement(
+    anchor,
+    columnsEl,
+    cachedGeometry.stride,
+    cachedGeometry.vertical
+  );
+  reader.jumpToSearchColumn(Number(props.page.chapterIndex), columnIndex);
+}
 
 function syncTtsHighlight(force = false) {
   if (!shadowRoot) return;
@@ -168,6 +192,7 @@ function syncView(forceStyleUpdate = false) {
     columnsEl.style.transform = epubColumnTransform(Number(props.page.columnIndex) || 0, geometry);
   }
   syncTtsHighlight(chapterChanged || forceStyleUpdate);
+  syncSearchColumn();
 }
 
 onMounted(() => {
@@ -198,6 +223,8 @@ watch(
     reader.layoutConfig.latinFontFamily,
     reader.layoutConfig.lineHeight,
     reader.layoutConfig.pageMargin,
+    reader.layoutConfig.pageMarginLeft,
+    reader.layoutConfig.pageMarginRight,
     reader.layoutConfig.spread,
     reader.layoutConfig.verticalText,
     theme.readerSurfaceMode,
@@ -221,5 +248,11 @@ watch(
       syncTtsHighlight(true);
     }
   }
+);
+
+watch(
+  () => [bookSearch.activeTarget, props.activeSlot],
+  () => syncSearchColumn(),
+  { flush: 'post' }
 );
 </script>

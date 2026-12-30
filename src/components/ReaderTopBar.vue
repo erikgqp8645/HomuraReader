@@ -30,6 +30,21 @@
             <MdIcon name="toc" />
           </MdIconButton>
         </MdTooltip>
+        <MdTooltip :label="search.canSearch ? t('搜索本书 (⌘/Ctrl + F)') : t('此格式没有可搜索的正文')">
+          <MdIconButton
+            type="button"
+            class="md-icon-button"
+            :class="{ 'is-active': ui.searchOpen }"
+            :disabled="!search.canSearch"
+            :aria-label="t('搜索本书')"
+            aria-haspopup="dialog"
+            aria-controls="reader-search-drawer"
+            :aria-expanded="ui.searchOpen"
+            @click="search.openSearch()"
+          >
+            <MdIcon name="search" />
+          </MdIconButton>
+        </MdTooltip>
       </div>
     </div>
 
@@ -125,6 +140,7 @@ import { useReaderStore } from '../stores/reader.ts';
 import { useSettingsStore } from '../stores/settings.ts';
 import { useTtsStore } from '../stores/tts.ts';
 import { useUiStore } from '../stores/ui.ts';
+import { useBookSearchStore } from '../stores/bookSearch.ts';
 import MdIcon from './MdIcon.vue';
 import MdIconButton from './MdIconButton.vue';
 import MdTooltip from './MdTooltip.vue';
@@ -136,6 +152,7 @@ const reader = useReaderStore();
 const settings = useSettingsStore();
 const tts = useTtsStore();
 const ui = useUiStore();
+const search = useBookSearchStore();
 const emit = defineEmits<{
   back: [];
   'open-detail': [trigger: HTMLElement | null];

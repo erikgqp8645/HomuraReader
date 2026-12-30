@@ -8,7 +8,14 @@
 import { acceptHMRUpdate, defineStore } from 'pinia';
 import { computed, reactive, ref } from 'vue';
 import { isWindows } from '../services/platform.ts';
-import { extractInstalledFontName, LATIN_FONT_FOLLOW, resolveFontValue, resolveLatinFontValue } from '../services/readerLayout.ts';
+import {
+  extractInstalledFontName,
+  LATIN_FONT_FOLLOW,
+  READER_MARGIN_MAX,
+  READER_MARGIN_MIN,
+  resolveFontValue,
+  resolveLatinFontValue
+} from '../services/readerLayout.ts';
 import { configureRuntimeLogs, RUNTIME_LOG_LEVELS, type RuntimeLogLevel } from '../services/runtimeLogs.ts';
 import { readSmartStorageConfig, writeSmartStorageConfig } from '../services/smartStorageSettings.ts';
 import { TRANSITION_OPTIONS, useThemeStore } from './theme.ts';
@@ -47,8 +54,18 @@ export const DEFAULT_READER_SETTINGS = Object.freeze({
   latinFontFamily: LATIN_FONT_FOLLOW,
   lineHeight: 'normal',
   pageMargin: 'normal',
+  pageMarginLeft: null as number | null,
+  pageMarginRight: null as number | null,
   imageEnhance: 'off'
 });
+
+function normalizeMarginWidth(value: unknown) {
+  if (value === null) return null;
+  const width = Number(value);
+  return Number.isFinite(width)
+    ? Math.min(READER_MARGIN_MAX, Math.max(READER_MARGIN_MIN, Math.round(width)))
+    : null;
+}
 
 function normalizeReaderDefaults(value: unknown) {
   const source = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -91,6 +108,8 @@ function normalizeReaderDefaults(value: unknown) {
     pageMargin: PAGE_MARGINS.includes(source.pageMargin as string)
       ? (source.pageMargin as string)
       : DEFAULT_READER_SETTINGS.pageMargin,
+    pageMarginLeft: normalizeMarginWidth(source.pageMarginLeft),
+    pageMarginRight: normalizeMarginWidth(source.pageMarginRight),
     imageEnhance: IMAGE_ENHANCE_ENABLED && isValidImageEnhanceMode(source.imageEnhance)
       ? source.imageEnhance
       : DEFAULT_READER_SETTINGS.imageEnhance
@@ -236,12 +255,25 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setReaderDefault(key: string, value: unknown) {
     const patch: Record<string, unknown> = { ...readerDefaults, [key]: value };
+    if (key === 'pageMargin') {
+      patch.pageMarginLeft = null;
+      patch.pageMarginRight = null;
+    }
     if (key === 'verticalText' && typeof value === 'boolean' && readerDefaults.verticalAutoRtl) {
       const linkedDir = value ? 'rtl' : 'ltr';
       patch.pagedDirection = linkedDir;
       if (readerDefaults.direction !== 'vertical') patch.direction = linkedDir;
     }
     Object.assign(readerDefaults, normalizeReaderDefaults(patch));
+    persistReaderDefaults();
+  }
+
+  function setReaderMargins(left: number, right: number) {
+    Object.assign(readerDefaults, normalizeReaderDefaults({
+      ...readerDefaults,
+      pageMarginLeft: left,
+      pageMarginRight: right
+    }));
     persistReaderDefaults();
   }
 
@@ -388,6 +420,7 @@ export const useSettingsStore = defineStore('settings', () => {
     smartStorageEnabled,
     smartStorageBudgetMb,
     setReaderDefault,
+    setReaderMargins,
     setDefaultReadingDirection,
     setTransitionStyle,
     resetReaderDefaults,

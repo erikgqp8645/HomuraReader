@@ -8,6 +8,7 @@
 import { onMounted, onBeforeUnmount, watch, type Ref } from 'vue';
 import { useTtsStore } from '../stores/tts.ts';
 import { useUiStore } from '../stores/ui.ts';
+import { useBookSearchStore } from '../stores/bookSearch.ts';
 import type { useReaderStore } from '../stores/reader.ts';
 
 type ReaderStore = ReturnType<typeof useReaderStore>;
@@ -19,6 +20,7 @@ export function useShortcuts(
 ) {
   const ui = useUiStore();
   const tts = useTtsStore();
+  const bookSearch = useBookSearchStore();
 
   function pauseTtsFollowIfActive() {
     if (tts.isActive && tts.bookId === reader.currentBook?.id && !tts.followPaused) {
@@ -33,6 +35,16 @@ export function useShortcuts(
         e.preventDefault();
         cancelOpening();
       }
+      return;
+    }
+    if (
+      reader.currentBook
+      && !e.altKey
+      && (e.ctrlKey || e.metaKey)
+      && e.key.toLowerCase() === 'f'
+    ) {
+      e.preventDefault();
+      bookSearch.openSearch();
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -101,6 +113,8 @@ export function useShortcuts(
         ui.closeSettings();
       } else if (ui.tocOpen) {
         ui.closeToc();
+      } else if (ui.searchOpen) {
+        ui.closeSearch();
       } else if (ui.ttsOpen) {
         ui.closeTts();
       } else if (!ui.readerChromeVisible) {

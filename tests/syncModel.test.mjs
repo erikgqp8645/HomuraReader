@@ -90,9 +90,16 @@ test('同步模型允许合法已安装字体，拒绝含非法字符的已安�
 
   const withLatin = document(record('progress', {
     ratio: 0.4,
-    layout: { fontFamily: 'song', latinFontFamily: 'installed:Georgia' }
+    layout: {
+      fontFamily: 'song',
+      latinFontFamily: 'installed:Georgia',
+      pageMarginLeft: 96,
+      pageMarginRight: 144
+    }
   }));
   assert.equal(validateSyncDocument(withLatin).records[0].value.layout.latinFontFamily, 'installed:Georgia');
+  assert.equal(validateSyncDocument(withLatin).records[0].value.layout.pageMarginLeft, 96);
+  assert.equal(validateSyncDocument(withLatin).records[0].value.layout.pageMarginRight, 144);
   assert.equal(
     validateSyncDocument(document(record('progress', { ratio: 0.4, layout: { latinFontFamily: 'follow' } }))).records[0].value.layout.latinFontFamily,
     'follow'
@@ -101,4 +108,10 @@ test('同步模型允许合法已安装字体，拒绝含非法字符的已安�
     () => validateSyncDocument(document(record('progress', { ratio: 0.4, layout: { latinFontFamily: 'song' } }))),
     /同步数据格式无效/
   );
+  for (const margins of [{ pageMarginLeft: -1 }, { pageMarginRight: 4097 }, { pageMarginLeft: 12.5 }]) {
+    assert.throws(
+      () => validateSyncDocument(document(record('progress', { ratio: 0.4, layout: margins }))),
+      /同步数据格式无效/
+    );
+  }
 });

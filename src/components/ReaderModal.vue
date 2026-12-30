@@ -95,6 +95,9 @@
         </div>
       </template>
 
+      <ReaderSearchHighlight :viewport="viewportRef" />
+      <ReaderSearchCompactBar v-if="isCompact && search.activeHit && !ui.searchOpen" />
+
       <Transition
         :enter-active-class="topBarMorphing ? 'md-reader-bar-morph-enter-active' : 'md-reader-bar-enter-active'"
         :enter-from-class="topBarMorphing ? 'md-reader-bar-morph-enter-from' : '-translate-y-2 scale-[0.985] opacity-0'"
@@ -113,6 +116,7 @@
       </Transition>
 
       <ReaderTocDrawer />
+      <ReaderSearchDrawer />
       <ReaderSettingsDrawer />
       <ReaderTtsDrawer />
       <ReaderFootnotePopover />
@@ -140,6 +144,7 @@ import { useReaderStore } from '../stores/reader.ts';
 import { useUiStore } from '../stores/ui.ts';
 import { useThemeStore } from '../stores/theme.ts';
 import { useStatsStore } from '../stores/stats.ts';
+import { useBookSearchStore } from '../stores/bookSearch.ts';
 import { useViewport } from '../composables/useViewport.ts';
 import { useShortcuts } from '../composables/useShortcuts.ts';
 import { useReaderBackDismiss } from '../composables/useReaderBackDismiss.ts';
@@ -155,6 +160,9 @@ import ReaderSettingsDrawer from './ReaderSettingsDrawer.vue';
 import ReaderTtsDrawer from './ReaderTtsDrawer.vue';
 import ReaderFootnotePopover from './ReaderFootnotePopover.vue';
 import ReaderImagePreview from './ReaderImagePreview.vue';
+import ReaderSearchDrawer from './ReaderSearchDrawer.vue';
+import ReaderSearchHighlight from './ReaderSearchHighlight.vue';
+import ReaderSearchCompactBar from './ReaderSearchCompactBar.vue';
 import PaginatedView from './PaginatedView.vue';
 import WebtoonView from './WebtoonView.vue';
 import { useBackground } from '../composables/useBackground.ts';
@@ -187,6 +195,7 @@ const reader = useReaderStore();
 const ui = useUiStore();
 const theme = useThemeStore();
 const statsStore = useStatsStore();
+const search = useBookSearchStore();
 
 watch(
   () => statsStore.recentGoalAchievement?.achievedAt ?? null,

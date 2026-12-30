@@ -152,6 +152,7 @@ async function loadReaderModal(vue) {
     if (specifier.endsWith('/ui.ts')) return 'const useUiStore = () => ({ readerDrawerOpen: false, readerChromeVisible: false, readerChromeEngaged: false, imagePreview: null, resetReaderUi() {} });';
     if (specifier.endsWith('/theme.ts')) return 'const useThemeStore = () => ({ readerSurfaceMode: "light", transitionStyle: "slide", setReaderActive() {} });';
     if (specifier.endsWith('/stats.ts')) return 'const useStatsStore = () => ({ recentGoalAchievement: null });';
+    if (specifier.endsWith('/bookSearch.ts')) return 'const useBookSearchStore = () => ({ activeHit: null, activeTarget: null });';
     if (specifier.endsWith('/useViewport.ts')) return `import { ref as _vRef } from '${vueUrl}'; const useViewport = () => ({ isCompact: _vRef(true) });`;
     if (specifier.endsWith('/useShortcuts.ts')) return 'const useShortcuts = () => {};';
     if (specifier.endsWith('/useAndroidBackExit.ts')) return 'const useAndroidBackExit = () => false;';

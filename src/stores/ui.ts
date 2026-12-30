@@ -18,6 +18,7 @@ export const useUiStore = defineStore('ui', () => {
   const readerChromeEngaged = ref(false);
   const settingsOpen = ref(false);
   const tocOpen = ref(false);
+  const searchOpen = ref(false);
   const ttsOpen = ref(false);
   const ttsDrawerPage = ref<'main' | 'providers' | 'voices'>('main');
   // 字体浮层：贴顶栏的小菜单，打开期间等同抽屉，钉住工具栏并收起箭头
@@ -32,7 +33,7 @@ export const useUiStore = defineStore('ui', () => {
   const footnotePreview = shallowRef<ReaderFootnotePreview | null>(null);
   // 拖动阅读滑条等连续操作期间钉住工具栏，避免 2.2 秒自动隐藏打断手指
   const chromePinned = ref(false);
-  const readerDrawerOpen = computed(() => settingsOpen.value || tocOpen.value || ttsOpen.value || fontMenuOpen.value || readerBookDetailOpen.value || !!imagePreview.value);
+  const readerDrawerOpen = computed(() => settingsOpen.value || tocOpen.value || searchOpen.value || ttsOpen.value || fontMenuOpen.value || readerBookDetailOpen.value || !!imagePreview.value);
   const fullscreen = ref(false);
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let fullscreenBusy = false;
@@ -86,6 +87,7 @@ export const useUiStore = defineStore('ui', () => {
     fontMenuOpen.value = false;
     settingsOpen.value = true;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     clearHideTimer();
     readerChromeVisible.value = true;
@@ -103,6 +105,7 @@ export const useUiStore = defineStore('ui', () => {
     fontMenuOpen.value = false;
     tocOpen.value = true;
     settingsOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     clearHideTimer();
     readerChromeVisible.value = true;
@@ -113,12 +116,30 @@ export const useUiStore = defineStore('ui', () => {
     showChrome();
   }
 
+  function openSearch() {
+    footnotePreview.value = null;
+    fontMenuOpen.value = false;
+    fontMenuFromSettings.value = false;
+    settingsOpen.value = false;
+    tocOpen.value = false;
+    ttsOpen.value = false;
+    searchOpen.value = true;
+    clearHideTimer();
+    readerChromeVisible.value = true;
+  }
+
+  function closeSearch() {
+    searchOpen.value = false;
+    showChrome();
+  }
+
   function openTts(initialPage: 'main' | 'providers' | 'voices' = 'main') {
     footnotePreview.value = null;
     fontMenuOpen.value = false;
     fontMenuFromSettings.value = false;
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsDrawerPage.value = initialPage;
     ttsOpen.value = true;
     clearHideTimer();
@@ -143,6 +164,7 @@ export const useUiStore = defineStore('ui', () => {
     fontMenuFromSettings.value = false;
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     fontMenuOpen.value = true;
     clearHideTimer();
@@ -155,6 +177,7 @@ export const useUiStore = defineStore('ui', () => {
     fontMenuOpen.value = true;
     settingsOpen.value = true;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     clearHideTimer();
     readerChromeVisible.value = true;
@@ -188,6 +211,7 @@ export const useUiStore = defineStore('ui', () => {
     imagePreviewChromeMorph.value = readerChromeVisible.value ? 'opening' : 'idle';
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     fontMenuOpen.value = false;
     readerChromeVisible.value = false;
@@ -198,6 +222,7 @@ export const useUiStore = defineStore('ui', () => {
   function openFootnotePreview(preview: ReaderFootnotePreview) {
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     fontMenuOpen.value = false;
     footnotePreview.value = preview;
@@ -229,6 +254,7 @@ export const useUiStore = defineStore('ui', () => {
     footnotePreview.value = null;
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     fontMenuOpen.value = false;
     fontMenuFromSettings.value = false;
@@ -262,6 +288,7 @@ export const useUiStore = defineStore('ui', () => {
     fontMenuFromSettings.value = false;
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     clearHideTimer();
   }
@@ -288,6 +315,7 @@ export const useUiStore = defineStore('ui', () => {
     clearHideTimer();
     settingsOpen.value = false;
     tocOpen.value = false;
+    searchOpen.value = false;
     ttsOpen.value = false;
     readerChromeVisible.value = false;
     readerChromeEngaged.value = false;
@@ -329,6 +357,7 @@ export const useUiStore = defineStore('ui', () => {
     readerChromeEngaged,
     settingsOpen,
     tocOpen,
+    searchOpen,
     ttsOpen,
     ttsDrawerPage,
     readerDrawerOpen,
@@ -369,6 +398,8 @@ export const useUiStore = defineStore('ui', () => {
     closeSettings,
     openToc,
     closeToc,
+    openSearch,
+    closeSearch,
     openTts,
     closeTts,
     toggleTts,

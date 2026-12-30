@@ -5,7 +5,12 @@
    版本使用逻辑计数器；设备时间不会决定覆盖顺序，删除标记参与相同的合并。
    ========================================================================== */
 
-import { isValidFontValue, isValidLatinFontValue } from './readerLayout.ts';
+import {
+  isValidFontValue,
+  isValidLatinFontValue,
+  READER_MARGIN_MAX,
+  READER_MARGIN_MIN
+} from './readerLayout.ts';
 
 export type SyncKind = 'progress' | 'favorite' | 'collection' | 'membership';
 
@@ -71,7 +76,7 @@ function layoutValue(input: unknown) {
     lineHeight: ['tight', 'normal', 'loose'],
     pageMargin: ['narrow', 'normal', 'wide']
   };
-  onlyKeys(raw, [...Object.keys(values), 'fontFamily', 'latinFontFamily']);
+  onlyKeys(raw, [...Object.keys(values), 'fontFamily', 'latinFontFamily', 'pageMarginLeft', 'pageMarginRight']);
   const result: Record<string, unknown> = {};
   for (const [key, allowed] of Object.entries(values)) {
     if (raw[key] === undefined) continue;
@@ -85,6 +90,21 @@ function layoutValue(input: unknown) {
   if (raw.latinFontFamily !== undefined) {
     if (!isValidLatinFontValue(raw.latinFontFamily)) invalid();
     result.latinFontFamily = raw.latinFontFamily;
+  }
+  for (const key of ['pageMarginLeft', 'pageMarginRight'] as const) {
+    if (raw[key] === undefined) continue;
+    if (raw[key] === null) {
+      result[key] = null;
+      continue;
+    }
+    if (
+      typeof raw[key] !== 'number'
+      || !Number.isFinite(raw[key])
+      || !Number.isInteger(raw[key])
+      || raw[key] < READER_MARGIN_MIN
+      || raw[key] > READER_MARGIN_MAX
+    ) invalid();
+    result[key] = raw[key];
   }
   return result;
 }

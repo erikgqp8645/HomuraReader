@@ -128,6 +128,41 @@ export function shouldUseEpubShadow(book: Book | null | undefined, layoutConfig?
   return hasEpubShadowContent(book);
 }
 
+/**
+ * 原书样式可能自行声明竖排，而阅读器的“竖排文字”开关只记录用户覆盖值。
+ * 分栏方向必须按最终原书 CSS 判断，否则竖排内容会被当横排测量并裁掉最右列。
+ */
+export function hasVerticalEpubWritingMode(book: Book | null | undefined): boolean {
+  if (!book) return false;
+  let mode: string | null = null;
+  const declarationRe = /-?(?:(?:webkit|ms)-)?writing-mode\s*:\s*([a-z-]+)/gi;
+  const inspectCss = (css: string) => {
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = rule[1].trim();
+      if (
+        selector.startsWith('@')
+        || !/(?:^|,)\s*(?:html|body|:root|\.epub-doc|:host)(?:\s|,|$)/i.test(selector)
+      ) continue;
+      for (const declaration of rule[2].matchAll(declarationRe)) {
+        mode = declaration[1].toLowerCase();
+      }
+    }
+  };
+  for (const css of Object.values(book.epubStyleSheets || {})) inspectCss(String(css || ''));
+  for (const chapter of book.chapters || []) {
+    for (const css of chapter.inlineStyles || []) inspectCss(String(css || ''));
+    const markup = typeof chapter.shadowHtml === 'string' ? chapter.shadowHtml : '';
+    for (const tag of markup.matchAll(/<[^>]+\bstyle\s*=\s*(["'])(.*?)\1[^>]*>/gis)) {
+      const inlineStyle = tag[2];
+      if (!/(?:^|;)\s*(?:-webkit-|-ms-)?writing-mode\s*:/i.test(inlineStyle)) continue;
+      for (const declaration of inlineStyle.matchAll(declarationRe)) {
+        mode = declaration[1].toLowerCase();
+      }
+    }
+  }
+  return mode === 'vertical-rl' || mode === 'vertical-lr' || mode === 'tb-rl' || mode === 'tb';
+}
+
 /** 仅对具备 Shadow HTML 的流式 EPUB 翻页模式启用多栏引擎；TXT / MOBI / 漫画继续走既有路径。 */
 export function shouldUseEpubColumns(book: Book | null | undefined, layoutConfig: ReaderLayoutConfig): boolean {
   if (layoutConfig.direction === 'vertical') return false;

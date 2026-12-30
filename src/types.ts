@@ -211,6 +211,8 @@ export interface ReaderLayoutConfig {
   latinFontFamily?: string;
   lineHeight?: number | string;
   pageMargin?: number | string;
+  pageMarginLeft?: number | null;
+  pageMarginRight?: number | null;
   coverOffset?: boolean;
   imageEnhance?: string;
   [key: string]: unknown;

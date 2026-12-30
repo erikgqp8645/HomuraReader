@@ -91,14 +91,21 @@
             :options="lineHeightOptions"
             @update:model-value="value => settings.setReaderDefault('lineHeight', String(value))"
           />
-          <SettingsSelectRow
-            :label="t('页边距')"
-            :model-value="readerDefaults.pageMargin"
-            :options="pageMarginOptions"
-            @update:model-value="value => settings.setReaderDefault('pageMargin', String(value))"
-          />
         </div>
       </div>
+      <section class="settings-margin-card" aria-labelledby="settings-margin-heading">
+        <div class="settings-margin-head">
+          <span id="settings-margin-heading">{{ t('左右留白') }}</span>
+          <span class="font-mono tabular-nums">{{ effectiveMarginLeft }} / {{ effectiveMarginRight }} px</span>
+        </div>
+        <ReaderMarginControls
+          :left="effectiveMarginLeft"
+          :right="effectiveMarginRight"
+          :max="marginSliderMax"
+          @update:left="value => setDefaultMargins(value, effectiveMarginRight)"
+          @update:right="value => setDefaultMargins(effectiveMarginLeft, value)"
+        />
+      </section>
     </section>
 
     <section class="settings-detail-group" aria-labelledby="settings-layout-heading">
@@ -202,13 +209,15 @@ import { TRANSITION_OPTIONS, useThemeStore } from '../stores/theme.ts';
 import { isAndroid } from '../services/platform.ts';
 import {
   READER_LINE_HEIGHT_OPTIONS,
-  READER_MARGIN_OPTIONS,
+  READER_MARGIN_SLIDER_MAX,
   extractInstalledFontName,
   resolveFontLabel,
   resolveFontStack,
-  resolveLineHeight
+  resolveLineHeight,
+  resolveReaderMetrics
 } from '../services/readerLayout.ts';
 import { useI18n } from '../composables/useI18n.ts';
+import { useViewport } from '../composables/useViewport.ts';
 import MdIcon from './MdIcon.vue';
 import MdInfoHint from './MdInfoHint.vue';
 import MdSegmentedControl from './MdSegmentedControl.vue';
@@ -216,6 +225,7 @@ import MdSwitch from './MdSwitch.vue';
 import SettingsSelectRow from './SettingsSelectRow.vue';
 import SettingsSliderCard from './SettingsSliderCard.vue';
 import TransitionModePreview from './TransitionModePreview.vue';
+import ReaderMarginControls from './ReaderMarginControls.vue';
 
 const emit = defineEmits<{
   'open-font-picker': [];
@@ -225,6 +235,7 @@ const { t, locale } = useI18n();
 const settings = useSettingsStore();
 const theme = useThemeStore();
 const readerDefaults = settings.readerDefaults;
+const { width: viewportWidth, isCompact } = useViewport();
 
 const isScrollDefault = computed(() => readerDefaults.direction === 'vertical');
 const isVerticalPreview = computed(() => !isScrollDefault.value && readerDefaults.verticalText);
@@ -245,7 +256,22 @@ const spreadOptions = [
   { value: 2, label: '双页', icon: 'auto_stories' }
 ];
 const lineHeightOptions = READER_LINE_HEIGHT_OPTIONS.map(option => ({ value: option.value, label: option.label }));
-const pageMarginOptions = READER_MARGIN_OPTIONS.map(option => ({ value: option.value, label: option.label }));
+const defaultMarginMetrics = computed(() => resolveReaderMetrics({
+  width: viewportWidth.value,
+  height: typeof window !== 'undefined' ? window.innerHeight : 800,
+  layout: readerDefaults as Parameters<typeof resolveReaderMetrics>[0]['layout'],
+  compact: isCompact.value
+}));
+const effectiveMarginLeft = computed(() => defaultMarginMetrics.value.marginLeft);
+const effectiveMarginRight = computed(() => defaultMarginMetrics.value.marginRight);
+const marginSliderMax = computed(() => Math.max(
+  READER_MARGIN_SLIDER_MAX,
+  Math.ceil(Math.max(effectiveMarginLeft.value, effectiveMarginRight.value) / 20) * 20
+));
+
+function setDefaultMargins(left: number, right: number) {
+  settings.setReaderMargins(left, right);
+}
 
 const fontDisplayName = computed(() => {
   const info = resolveFontLabel(readerDefaults.fontFamily);
@@ -261,10 +287,7 @@ const fontSummary = computed(() =>
 const cjkFontStack = computed(() => resolveFontStack(readerDefaults.fontFamily));
 const mixedFontStack = computed(() => resolveFontStack(readerDefaults.fontFamily, readerDefaults.latinFontFamily));
 const lineHeightRatio = computed(() => resolveLineHeight(readerDefaults.lineHeight));
-const marginLabel = computed(() => {
-  const matched = READER_MARGIN_OPTIONS.find(option => option.value === readerDefaults.pageMargin);
-  return matched ? t(matched.label) : t('标准');
-});
+const marginLabel = computed(() => `${effectiveMarginLeft.value} / ${effectiveMarginRight.value} px`);
 
 const paperClass = computed(() => {
   if (theme.readerSurfaceMode === 'parchment') return 'is-paper-parchment';
@@ -283,12 +306,19 @@ const previewBlack = computed(() => (
     : undefined
 ));
 
-const previewMarginPx = computed(() => (
-  readerDefaults.pageMargin === 'narrow' ? '16px' : readerDefaults.pageMargin === 'wide' ? '38px' : '26px'
-));
+const previewMarginPx = computed(() => {
+  const scaled = (width: number) => `${Math.min(54, Math.max(6, Math.round(width / 6)))}px`;
+  return readerDefaults.pageMarginLeft !== null || readerDefaults.pageMarginRight !== null
+    ? { left: scaled(effectiveMarginLeft.value), right: scaled(effectiveMarginRight.value) }
+    : {
+        left: readerDefaults.pageMargin === 'narrow' ? '16px' : readerDefaults.pageMargin === 'wide' ? '38px' : '26px',
+        right: readerDefaults.pageMargin === 'narrow' ? '16px' : readerDefaults.pageMargin === 'wide' ? '38px' : '26px'
+      };
+});
 
 const stageStyle = computed(() => ({
-  '--preview-margin-x': previewMarginPx.value
+  '--preview-margin-left': previewMarginPx.value.left,
+  '--preview-margin-right': previewMarginPx.value.right
 }));
 
 const contentStyle = computed(() => ({
@@ -299,15 +329,18 @@ const contentStyle = computed(() => ({
 const marginPulse = ref(false);
 let marginPulseTimer: ReturnType<typeof setTimeout> | null = null;
 
-watch(() => readerDefaults.pageMargin, (next, prev) => {
-  if (!prev || next === prev || isVerticalPreview.value) return;
-  marginPulse.value = true;
-  if (marginPulseTimer) clearTimeout(marginPulseTimer);
-  marginPulseTimer = setTimeout(() => {
-    marginPulse.value = false;
-    marginPulseTimer = null;
-  }, 750);
-});
+watch(
+  () => [readerDefaults.pageMargin, readerDefaults.pageMarginLeft, readerDefaults.pageMarginRight],
+  (next, prev) => {
+    if (!prev || next === prev || isVerticalPreview.value) return;
+    marginPulse.value = true;
+    if (marginPulseTimer) clearTimeout(marginPulseTimer);
+    marginPulseTimer = setTimeout(() => {
+      marginPulse.value = false;
+      marginPulseTimer = null;
+    }, 750);
+  }
+);
 
 onBeforeUnmount(() => {
   if (marginPulseTimer) {
@@ -393,7 +426,7 @@ function changeDefaultFont(delta: number) {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: var(--preview-margin-x);
+  width: var(--preview-margin-left);
   pointer-events: none;
   background: transparent;
   transition:
@@ -421,6 +454,7 @@ function changeDefaultFont(delta: number) {
 }
 
 .reading-margin-guide.is-right {
+  width: var(--preview-margin-right);
   right: 0;
 }
 
@@ -443,7 +477,7 @@ function changeDefaultFont(delta: number) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px var(--preview-margin-x) 8px;
+  padding: 10px var(--preview-margin-right) 8px 10px var(--preview-margin-left);
   border-bottom: 1px solid color-mix(in oklab, var(--preview-guide) 42%, transparent);
   font-size: 10.5px;
   font-weight: 500;
@@ -460,7 +494,7 @@ function changeDefaultFont(delta: number) {
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 14px var(--preview-margin-x) 20px;
+  padding: 14px var(--preview-margin-right) 20px var(--preview-margin-left);
   overflow: hidden;
   transition: padding-inline 220ms var(--md-ease-emphasized);
 }
@@ -613,6 +647,30 @@ function changeDefaultFont(delta: number) {
   border-radius: var(--settings-detail-card-radius, 20px);
   overflow: hidden;
   background: var(--md-surface);
+}
+
+.settings-margin-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 18px 12px;
+  border-radius: var(--settings-detail-card-radius, 20px);
+  background: var(--md-surface);
+}
+
+.settings-margin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.settings-margin-head > :last-child {
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .settings-list > :not(:first-child) {

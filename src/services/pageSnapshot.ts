@@ -195,6 +195,7 @@ function drawFoliosOnCanvas(
 
   const gutter = parseFloat(stageStyle?.getPropertyValue('--reader-gutter') || '') || 0;
   const pageWidth = parseFloat(stageStyle?.getPropertyValue('--reader-page-width') || '') || stageW * 0.5;
+  const contentShift = parseFloat(stageStyle?.getPropertyValue('--reader-content-shift') || '') || 0;
   const sampleBounds = sampleSpan !== label ? sampleSpan.getBoundingClientRect() : null;
   const rowCenterY = sampleBounds && sampleBounds.height > 0
     ? sampleBounds.top - stageBounds.top + sampleBounds.height / 2
@@ -219,10 +220,10 @@ function drawFoliosOnCanvas(
   for (const folio of pageNumbers.folios) {
     const text = pageNumbers.showTotal ? `${folio.pageNumber} / ${pageNumbers.total}` : String(folio.pageNumber);
     const x = folio.position === 'left'
-      ? stageW / 2 - gutter / 2 - pageWidth / 2
+      ? stageW / 2 + contentShift - gutter / 2 - pageWidth / 2
       : folio.position === 'right'
-        ? stageW / 2 + gutter / 2 + pageWidth / 2
-        : stageW / 2;
+        ? stageW / 2 + contentShift + gutter / 2 + pageWidth / 2
+        : stageW / 2 + contentShift;
     ctx.fillText(text, x, y);
   }
   ctx.restore();

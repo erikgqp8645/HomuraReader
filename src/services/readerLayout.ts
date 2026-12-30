@@ -138,6 +138,10 @@ export const READER_MARGIN_OPTIONS = [
 
 const DESKTOP_PAD_RATIO = { narrow: 0.055, normal: 0.08, wide: 0.115 };
 const COMPACT_PAD = { narrow: 16, normal: 24, wide: 32 };
+export const READER_MARGIN_MIN = 0;
+export const READER_MARGIN_MAX = 4096;
+export const READER_MARGIN_SLIDER_MAX = 240;
+export const READER_MARGIN_STEP = 2;
 
 const FOLIO_HEIGHT = 24;
 const TOP_CHROME = { compact: 84, desktop: 78 };
@@ -197,6 +201,8 @@ export function resolveLineHeight(value: unknown) {
  */
 interface ReaderLayoutPrefs {
   pageMargin?: string;
+  pageMarginLeft?: number | null;
+  pageMarginRight?: number | null;
   spread?: number | string;
   fontSize?: number | string;
   fontFamily?: string | unknown;
@@ -214,14 +220,30 @@ export function resolveReaderMetrics({ width, height, layout = {}, compact = fal
     : 'normal') as 'narrow' | 'normal' | 'wide';
   const fontSize = Math.max(12, Number(layout.fontSize) || 18);
 
-  const padX = compact
+  const legacyPadX = compact
     ? COMPACT_PAD[marginKey]
     : clamp(Math.round(safeWidth * DESKTOP_PAD_RATIO[marginKey]), 28, 160);
+  const requestedLeft = Number(layout.pageMarginLeft);
+  const requestedRight = Number(layout.pageMarginRight);
+  const customLeft = Number.isFinite(requestedLeft) && requestedLeft >= 0 ? clamp(Math.round(requestedLeft), READER_MARGIN_MIN, READER_MARGIN_MAX) : null;
+  const customRight = Number.isFinite(requestedRight) && requestedRight >= 0 ? clamp(Math.round(requestedRight), READER_MARGIN_MIN, READER_MARGIN_MAX) : null;
+  const hasCustomMargin = customLeft !== null || customRight !== null;
+  let padLeft = customLeft ?? legacyPadX;
+  let padRight = customRight ?? legacyPadX;
+  if (hasCustomMargin) {
+    const maxTotal = Math.max(0, safeWidth - 120);
+    const total = padLeft + padRight;
+    if (total > maxTotal && total > 0) {
+      const scale = maxTotal / total;
+      padLeft = Math.floor(padLeft * scale);
+      padRight = Math.floor(padRight * scale);
+    }
+  }
   const gutter = compact ? 24 : clamp(Math.round(safeWidth * 0.052), 40, 88);
   const padTop = compact ? TOP_CHROME.compact : TOP_CHROME.desktop;
   const padBottom = compact ? BOTTOM_CHROME.compact : BOTTOM_CHROME.desktop;
 
-  const innerWidth = Math.max(120, safeWidth - padX * 2);
+  const innerWidth = Math.max(120, safeWidth - padLeft - padRight);
   // 与 DOUBLE_SPREAD_MIN_WIDTH 一致：窄于 768 或走手机布局（compact）一律单页，
   // 否则分页器按双栏算宽度、视图却只渲染一页，单页会被挤到右栏。
   const wantsDouble = Number(layout.spread) === 2 && !compact && safeWidth >= 768;
@@ -229,14 +251,23 @@ export function resolveReaderMetrics({ width, height, layout = {}, compact = fal
   // 双页在窄窗口或大字号下会挤成细条，每栏至少保留 300px 或 13 个字宽，不足时自动退回单页。
   const minDoubleColumnWidth = Math.max(300, Math.round(fontSize * 13));
   const isDouble = wantsDouble && doubleWidth >= minDoubleColumnWidth;
-  const textWidth = isDouble
-    ? Math.min(DOUBLE_PAGE_MAX, doubleWidth)
-    : Math.min(SINGLE_PAGE_MAX, innerWidth);
+  const textWidth = hasCustomMargin
+    ? (isDouble ? doubleWidth : innerWidth)
+    : (isDouble ? Math.min(DOUBLE_PAGE_MAX, doubleWidth) : Math.min(SINGLE_PAGE_MAX, innerWidth));
+  const renderedWidth = isDouble ? textWidth * 2 + gutter : textWidth;
+  const centeredSpace = Math.max(0, innerWidth - renderedWidth) / 2;
+  const padX = padLeft;
+  const marginLeft = Math.round(padLeft + centeredSpace);
+  const marginRight = Math.round(padRight + centeredSpace);
 
   const textHeight = Math.max(160, safeHeight - padTop - padBottom - FOLIO_HEIGHT);
 
   return {
     padX,
+    padLeft,
+    padRight,
+    marginLeft,
+    marginRight,
     padTop,
     padBottom,
     gutter: isDouble ? gutter : 0,

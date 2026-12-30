@@ -523,7 +523,7 @@
        阅读纸面：整块画布即纸，正文按栏排布，页脚页码单独一行
        --------------------------------------------------------------------------
        几何变量由 PaginatedView 写在 [data-reader-stage] 上：
-       --reader-pad-x / --reader-pad-top / --reader-pad-bottom /
+       --reader-pad-left / --reader-pad-right / --reader-pad-top / --reader-pad-bottom /
        --reader-gutter / --reader-page-width。
        ========================================================================== */
     .reader-surface .custom-background {
@@ -545,7 +545,7 @@
       gap: var(--reader-gutter, 0px);
       width: 100%;
       height: 100%;
-      padding: var(--reader-pad-top, 96px) var(--reader-pad-x, 96px) var(--reader-pad-bottom, 96px);
+      padding: var(--reader-pad-top, 96px) var(--reader-pad-right, var(--reader-pad-x, 96px)) var(--reader-pad-bottom, 96px) var(--reader-pad-left, var(--reader-pad-x, 96px));
       background: var(--md-reader-paper, var(--md-surface));
       overflow: hidden;
     }

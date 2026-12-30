@@ -145,12 +145,14 @@ interface UiLike {
   readerDrawerOpen: boolean;
   settingsOpen: boolean;
   tocOpen: boolean;
+  searchOpen?: boolean;
   fontMenuOpen?: boolean;
   readerBookDetailOpen?: boolean;
   imagePreview?: unknown;
   footnotePreview?: unknown;
   closeSettings: () => void;
   closeToc: () => void;
+  closeSearch?: () => void;
   closeFontMenu?: () => void;
   closeReaderBookDetail?: () => void;
   closeImagePreview?: () => void;
@@ -540,6 +542,7 @@ export function useReaderBackDismiss(
     else if (ui.fontMenuOpen) ui.closeFontMenu?.();
     else if (ui.settingsOpen) ui.closeSettings();
     else if (ui.tocOpen) ui.closeToc();
+    else if (ui.searchOpen) ui.closeSearch?.();
   }
 
   function onNativeBackEvent(event: NativeBackEvent) {

@@ -28,6 +28,8 @@ import { hydrateChmChapterWindow } from '../services/chmParser.ts';
 import {
   isValidFontValue,
   isValidLatinFontValue,
+  READER_MARGIN_MAX,
+  READER_MARGIN_MIN,
   READER_LINE_HEIGHT_OPTIONS,
   READER_MARGIN_OPTIONS,
   resolveFontValue,
@@ -55,7 +57,15 @@ import { readSmartStorageConfig } from '../services/smartStorageSettings.ts';
 import { computeIdleCappedElapsed, READING_IDLE_TIMEOUT_MS } from '../services/readingStatsAnalytics.ts';
 import { SMART_STORAGE_DEFAULTS } from '../services/smartStorage.ts';
 import { canStoreManagedNovel } from '../services/managedBook.ts';
-import { hasEpubShadowContent } from '../services/epubColumns.ts';
+import {
+  hasEpubShadowContent,
+  hasVerticalEpubWritingMode,
+  shouldUseEpubShadow
+} from '../services/epubColumns.ts';
+import {
+  locateSearchPageInChapter,
+  type SearchNavigationResult
+} from '../services/bookSearchNavigation.ts';
 import { IMAGE_ENHANCE_ENABLED, isValidImageEnhanceMode, type ImageEnhanceMode } from '../services/anime4kShaders.ts';
 import { clearImageEnhanceCache } from '../services/imageUpscaler.ts';
 import {
@@ -97,6 +107,8 @@ interface ReaderLayout {
   latinFontFamily: string;
   lineHeight: number | string;
   pageMargin: number | string;
+  pageMarginLeft: number | null;
+  pageMarginRight: number | null;
   imageEnhance: ImageEnhanceMode;
   rtlInvertButtons?: boolean;
   [key: string]: unknown;
@@ -640,6 +652,17 @@ export const useReaderStore = defineStore('reader', () => {
 
   // ---- 打开 / 关闭 ----
 
+  function applyOriginalWritingMode(book: Book | null, layout: ReaderLayout) {
+    if (!book || !hasVerticalEpubWritingMode(book) || !shouldUseEpubShadow(book, layout)) return layout;
+    layout.verticalText = true;
+    if (settings.readerDefaults.verticalAutoRtl && layout.direction !== 'vertical') {
+      layout.direction = 'rtl';
+      layout.pagedDirection = 'rtl';
+      layout.rtlInvertButtons = true;
+    }
+    return layout;
+  }
+
   // 首次打开该书与阅读页「恢复默认」共用的目标排版解析。
   function resolveDefaultLayoutForBook(book: Book | null): ReaderLayout {
     const next: ReaderLayout = {
@@ -658,7 +681,7 @@ export const useReaderStore = defineStore('reader', () => {
       if (next.direction !== 'vertical') next.direction = next.pagedDirection;
     }
     if (next.direction !== 'vertical') next.pagedDirection = next.direction;
-    return next;
+    return applyOriginalWritingMode(book, next);
   }
 
   // 打开书籍时先套用设置页默认值，再用这本书自己的排版记录覆盖
@@ -682,6 +705,16 @@ export const useReaderStore = defineStore('reader', () => {
     if (saved.latinFontFamily) next.latinFontFamily = resolveLatinFontValue(saved.latinFontFamily);
     if (LINE_HEIGHTS.includes(saved.lineHeight as string)) next.lineHeight = saved.lineHeight;
     if (PAGE_MARGINS.includes(saved.pageMargin as string)) next.pageMargin = saved.pageMargin;
+    if (Number.isFinite(saved.pageMarginLeft)) {
+      next.pageMarginLeft = Math.min(READER_MARGIN_MAX, Math.max(READER_MARGIN_MIN, Math.round(Number(saved.pageMarginLeft))));
+    } else {
+      next.pageMarginLeft = null;
+    }
+    if (Number.isFinite(saved.pageMarginRight)) {
+      next.pageMarginRight = Math.min(READER_MARGIN_MAX, Math.max(READER_MARGIN_MIN, Math.round(Number(saved.pageMarginRight))));
+    } else {
+      next.pageMarginRight = null;
+    }
     next.imageEnhance = IMAGE_ENHANCE_ENABLED && isValidImageEnhanceMode(saved.imageEnhance)
       ? saved.imageEnhance
       : 'off';
@@ -691,7 +724,7 @@ export const useReaderStore = defineStore('reader', () => {
     }
     next.pagedDirection = next.direction !== 'vertical' ? next.direction
       : saved.pagedDirection === 'ltr' || saved.pagedDirection === 'rtl' ? saved.pagedDirection : next.pagedDirection;
-    return next;
+    return applyOriginalWritingMode(book, next);
   }
 
   const isAtDefaultLayout = computed(() => {
@@ -717,6 +750,8 @@ export const useReaderStore = defineStore('reader', () => {
       || layoutConfig.latinFontFamily !== target.latinFontFamily
       || layoutConfig.lineHeight !== target.lineHeight
       || layoutConfig.pageMargin !== target.pageMargin
+      || layoutConfig.pageMarginLeft !== target.pageMarginLeft
+      || layoutConfig.pageMarginRight !== target.pageMarginRight
       || layoutConfig.verticalText !== target.verticalText
     ) {
       return false;
@@ -746,6 +781,8 @@ export const useReaderStore = defineStore('reader', () => {
     const prevLatinFontFamily = layoutConfig.latinFontFamily;
     const prevLineHeight = layoutConfig.lineHeight;
     const prevPageMargin = layoutConfig.pageMargin;
+    const prevPageMarginLeft = layoutConfig.pageMarginLeft;
+    const prevPageMarginRight = layoutConfig.pageMarginRight;
 
     let changed = false;
     const assign = (key: string, value: unknown) => {
@@ -772,6 +809,8 @@ export const useReaderStore = defineStore('reader', () => {
       assign('latinFontFamily', target.latinFontFamily);
       assign('lineHeight', target.lineHeight);
       assign('pageMargin', target.pageMargin);
+      assign('pageMarginLeft', target.pageMarginLeft);
+      assign('pageMarginRight', target.pageMarginRight);
       assign('verticalText', target.verticalText);
       if (hasShadowLayout) {
         assign('followBookLayout', target.followBookLayout);
@@ -793,6 +832,8 @@ export const useReaderStore = defineStore('reader', () => {
           || prevLatinFontFamily !== layoutConfig.latinFontFamily
           || prevLineHeight !== layoutConfig.lineHeight
           || prevPageMargin !== layoutConfig.pageMargin
+          || prevPageMarginLeft !== layoutConfig.pageMarginLeft
+          || prevPageMarginRight !== layoutConfig.pageMarginRight
         )
       )
     );
@@ -1284,9 +1325,12 @@ export const useReaderStore = defineStore('reader', () => {
         nextLayout.latinFontFamily = layoutConfig.latinFontFamily;
         nextLayout.lineHeight = layoutConfig.lineHeight;
         nextLayout.pageMargin = layoutConfig.pageMargin;
+        nextLayout.pageMarginLeft = layoutConfig.pageMarginLeft;
+        nextLayout.pageMarginRight = layoutConfig.pageMarginRight;
         nextLayout.imageEnhance = layoutConfig.imageEnhance;
         if (nextLayout.direction === 'rtl') nextLayout.rtlInvertButtons = true;
       }
+      applyOriginalWritingMode(book, nextLayout);
       let targetChapterIndex = -1;
       if (options.targetSourcePath && book.chapters?.length) {
         const path = options.targetSourcePath.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
@@ -1636,7 +1680,23 @@ export const useReaderStore = defineStore('reader', () => {
 
   function setPageMargin(value: string) {
     if (!PAGE_MARGINS.includes(value)) return;
-    updateNovelTypography({ pageMargin: value });
+    updateNovelTypography({ pageMargin: value, pageMarginLeft: null, pageMarginRight: null });
+  }
+
+  function setPageMargins(left: number, right: number) {
+    if (!currentBook.value || currentBook.value.type === 'manga') return;
+    if (!Number.isFinite(left) || !Number.isFinite(right)) return;
+    const nextLeft = Math.min(READER_MARGIN_MAX, Math.max(READER_MARGIN_MIN, Math.round(left)));
+    const nextRight = Math.min(READER_MARGIN_MAX, Math.max(READER_MARGIN_MIN, Math.round(right)));
+    if (layoutConfig.pageMarginLeft === nextLeft && layoutConfig.pageMarginRight === nextRight) return;
+    layoutConfig.pageMarginLeft = nextLeft;
+    layoutConfig.pageMarginRight = nextRight;
+    touchProgress();
+    window.clearTimeout(fontPaginationTimer);
+    fontPaginationTimer = window.setTimeout(() => {
+      fontPaginationTimer = 0;
+      recalculateNovelPaginationAndRender();
+    }, 140);
   }
 
   function setVerticalText(value: boolean) {
@@ -1857,6 +1917,84 @@ export const useReaderStore = defineStore('reader', () => {
     if (index >= 0) {
       jumpToPage(index, fragment || undefined);
     }
+  }
+
+  /**
+   * 搜索定位不缓存具体页码：先确保目标章完成分页，再用紧凑正文重新求当前排版下的页。
+   */
+  async function jumpToSearchResult(target: {
+    chapterIndex?: number;
+    pageIndex?: number;
+    compactText: string;
+    compactOffset: number;
+    requiresColumn?: boolean;
+  }): Promise<SearchNavigationResult | false> {
+    const book = currentBook.value;
+    if (!book || openingBook.value) return false;
+
+    if (book.format === 'pdf') {
+      const pageIndex = Math.max(0, Math.min(activePages.value.length - 1, Number(target.pageIndex) || 0));
+      if (!activePages.value.length) return false;
+      jumpToPage(pageIndex);
+      return {
+        pageIndex,
+        compactOffset: target.compactOffset || 0,
+        wholeChapter: false,
+        requiresColumn: false,
+        matchLength: target.compactText.length
+      };
+    }
+
+    const chapterIndex = Number(target.chapterIndex);
+    const chapters = book.chapters || [];
+    if (!Number.isInteger(chapterIndex) || chapterIndex < 0 || chapterIndex >= chapters.length) return false;
+    if (book.format === 'chm' && chapters[chapterIndex]?.chmLazy) {
+      await ensureChmChapterReady(chapterIndex, { render: false });
+      if (currentBook.value !== book || openingBook.value || chapters[chapterIndex]?.chmLazy) return false;
+    }
+
+    if (layoutConfig.direction === 'vertical') {
+      const pageIndex = activePages.value.findIndex(page => Number(page.chapterIndex) === chapterIndex);
+      if (pageIndex < 0) return false;
+      jumpToPage(pageIndex);
+      return {
+        pageIndex,
+        compactOffset: target.compactOffset,
+        wholeChapter: true,
+        requiresColumn: false,
+        matchLength: target.compactText.length
+      };
+    }
+
+    const chapterStart = resolveChapterLinkPageIndex(chapterIndex, '', { fallbackToChapterStart: true });
+    if (chapterStart < 0) return false;
+    const located = locateSearchPageInChapter(
+      activePages.value,
+      chapterIndex,
+      target.compactText,
+      target.compactOffset
+    );
+    if (!located) return false;
+    const pageIndex = chapterStart + located.pageOffset;
+    jumpToPage(pageIndex);
+    return {
+      pageIndex,
+      compactOffset: located.compactOffset,
+      wholeChapter: located.wholeChapter,
+      requiresColumn: located.requiresColumn || target.requiresColumn === true,
+      matchLength: located.matchLength
+    };
+  }
+
+  function jumpToSearchColumn(chapterIndex: number, columnIndex: number) {
+    const targetIndex = activePages.value.findIndex(page => (
+      page.type === 'epub-column'
+      && Number(page.chapterIndex) === chapterIndex
+      && Number(page.columnIndex ?? 0) === columnIndex
+    ));
+    if (targetIndex < 0 || targetIndex === currentIndex.value) return false;
+    jumpToPage(targetIndex);
+    return true;
   }
 
   function flushCurrentProgress() {
@@ -2115,6 +2253,7 @@ export const useReaderStore = defineStore('reader', () => {
     setLatinFontFamily,
     setLineHeight,
     setPageMargin,
+    setPageMargins,
     setVerticalText,
     setFollowBookLayout,
     setCustomCover,
@@ -2127,6 +2266,8 @@ export const useReaderStore = defineStore('reader', () => {
     canReturnToPreviousLocation,
     jumpToPage,
     jumpToOutlineEntry,
+    jumpToSearchResult,
+    jumpToSearchColumn,
     jumpToSourcePath,
     flushCurrentProgress,
     ensureChmChapterReady,

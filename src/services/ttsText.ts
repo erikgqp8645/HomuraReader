@@ -58,6 +58,26 @@ export function normalizeReadableText(text: string): string {
     .trim();
 }
 
+export interface ChapterTextBlock {
+  text: string;
+  tag: string;
+}
+
+/** 提取正文文本块；搜索与朗读共用同一套跳过规则，避免两条定位链产生偏移。 */
+export function extractChapterTextBlocks(
+  html: string,
+  options: ExtractChapterSegmentsOptions = {}
+): ChapterTextBlock[] {
+  const source = String(html ?? '');
+  if (!source.trim()) return [];
+  const preferRubyText = options.preferRubyText === true;
+  const blocks = extractBlocksWithDom(source, preferRubyText)
+    ?? extractBlocksFallback(source, preferRubyText);
+  return blocks
+    .map(block => ({ text: normalizeReadableText(block.text), tag: block.tag }))
+    .filter(block => !isDecorativeOnlyText(block.text));
+}
+
 export function isDecorativeOnlyText(text: string): boolean {
   const cleaned = normalizeReadableText(text);
   if (!cleaned) return true;
@@ -541,22 +561,17 @@ export function extractChapterSegments(
   chapterIndex: number,
   options: ExtractChapterSegmentsOptions = {}
 ): TtsSegment[] {
-  const source = String(html ?? '');
-  if (!source.trim()) return [];
-  const preferRubyText = options.preferRubyText === true;
   const maxSegmentLength = Number.isFinite(options.maxSegmentLength) && Number(options.maxSegmentLength) >= 20
     ? Math.floor(Number(options.maxSegmentLength))
     : DEFAULT_MAX_SEGMENT_LENGTH;
 
-  const blocks = extractBlocksWithDom(source, preferRubyText)
-    ?? extractBlocksFallback(source, preferRubyText);
+  const blocks = extractChapterTextBlocks(html, options);
 
   const segments: TtsSegment[] = [];
   let cursor = 0;
   let blockIdx = 0;
 
   for (const block of blocks) {
-    if (isDecorativeOnlyText(block.text)) continue;
     const sentences = splitBlockIntoSentences(block.text, maxSegmentLength);
     if (!sentences.length) continue;
 

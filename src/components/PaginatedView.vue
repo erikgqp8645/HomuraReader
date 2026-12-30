@@ -31,16 +31,16 @@
       <!-- Manga: 1P Single -->
       <template v-if="isManga">
         <div class="w-full h-full items-center justify-center overflow-hidden" :class="slotVMs[slot] && slotVMs[slot].mode === 'single' ? 'flex' : 'hidden'">
-          <img :ref="el => { if (el) imgEls[slot].single = el as HTMLImageElement; }" crossorigin="anonymous" class="manga-page-img h-full w-auto max-w-full object-contain select-none" />
+          <img :ref="el => { if (el) imgEls[slot].single = el as HTMLImageElement; }" :data-reader-page-index="slotVMs[slot]?.single?.index ?? ((slotVMs[slot]?.single?.pageNumber ?? 1) - 1)" crossorigin="anonymous" class="manga-page-img h-full w-auto max-w-full object-contain select-none" />
         </div>
         <!-- Manga: 2P Double -->
         <div class="w-full h-full items-center justify-center overflow-hidden" :class="slotVMs[slot] && slotVMs[slot].mode === 'double' ? 'flex' : 'hidden'">
           <div class="flex items-center justify-center w-full h-full relative">
             <div class="flex-1 min-w-0 h-full flex items-center justify-end overflow-hidden">
-              <img :ref="el => { if (el) imgEls[slot].left = el as HTMLImageElement; }" crossorigin="anonymous" class="manga-page-img h-full max-h-full w-auto max-w-full object-contain object-right select-none" />
+            <img :ref="el => { if (el) imgEls[slot].left = el as HTMLImageElement; }" :data-reader-page-index="slotVMs[slot]?.left?.index ?? ((slotVMs[slot]?.left?.pageNumber ?? 1) - 1)" crossorigin="anonymous" class="manga-page-img h-full max-h-full w-auto max-w-full object-contain object-right select-none" />
             </div>
             <div class="flex-1 min-w-0 h-full flex items-center justify-start overflow-hidden">
-              <img :ref="el => { if (el) imgEls[slot].right = el as HTMLImageElement; }" crossorigin="anonymous" class="manga-page-img h-full max-h-full w-auto max-w-full object-contain object-left select-none" />
+            <img :ref="el => { if (el) imgEls[slot].right = el as HTMLImageElement; }" :data-reader-page-index="slotVMs[slot]?.right?.index ?? ((slotVMs[slot]?.right?.pageNumber ?? 1) - 1)" crossorigin="anonymous" class="manga-page-img h-full max-h-full w-auto max-w-full object-contain object-left select-none" />
             </div>
           </div>
         </div>
@@ -637,6 +637,9 @@ function applyReaderGeometry() {
     compact: isCompact.value
   });
   el.style.setProperty('--reader-pad-x', metrics.padX + 'px');
+  el.style.setProperty('--reader-pad-left', metrics.padLeft + 'px');
+  el.style.setProperty('--reader-pad-right', metrics.padRight + 'px');
+  el.style.setProperty('--reader-content-shift', `${(metrics.padLeft - metrics.padRight) / 2}px`);
   el.style.setProperty('--reader-pad-top', metrics.padTop + 'px');
   el.style.setProperty('--reader-pad-bottom', metrics.padBottom + 'px');
   el.style.setProperty('--reader-gutter', metrics.gutter + 'px');
@@ -1012,6 +1015,8 @@ function snapshotKey(index: number) {
     cfg.coverOffset,
     cfg.direction,
     cfg.pageMargin,
+    cfg.pageMarginLeft,
+    cfg.pageMarginRight,
     cfg.fontSize,
     cfg.fontFamily,
     cfg.latinFontFamily,
@@ -2183,6 +2188,8 @@ onMounted(() => {
     () => [
       reader.layoutConfig.spread,
       reader.layoutConfig.pageMargin,
+      reader.layoutConfig.pageMarginLeft,
+      reader.layoutConfig.pageMarginRight,
       reader.layoutConfig.fontSize,
       reader.layoutConfig.fontFamily,
       reader.layoutConfig.latinFontFamily,

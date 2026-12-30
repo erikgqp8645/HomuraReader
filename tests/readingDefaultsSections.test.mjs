@@ -78,6 +78,7 @@ test('resetReaderDefaults 重置阅读默认值、翻页方式与音量键，保
     settings.setReaderDefault('fontFamily', 'serif');
     settings.setReaderDefault('lineHeight', 'loose');
     settings.setReaderDefault('pageMargin', 'wide');
+    settings.setReaderMargins(96, 144);
     settings.setTransitionStyle('curl');
     settings.setTransitionStyle('scroll');
     settings.setVolumeKeysTurnPage(true);
@@ -96,6 +97,8 @@ test('resetReaderDefaults 重置阅读默认值、翻页方式与音量键，保
     assert.equal(settings.readerDefaults.latinFontFamily, DEFAULT_READER_SETTINGS.latinFontFamily);
     assert.equal(settings.readerDefaults.lineHeight, DEFAULT_READER_SETTINGS.lineHeight);
     assert.equal(settings.readerDefaults.pageMargin, DEFAULT_READER_SETTINGS.pageMargin);
+    assert.equal(settings.readerDefaults.pageMarginLeft, null);
+    assert.equal(settings.readerDefaults.pageMarginRight, null);
     assert.equal(theme.transitionStyle, 'slide');
     assert.equal(settings.volumeKeysTurnPage, false);
     assert.equal(theme.readerSurfaceMode, 'green');

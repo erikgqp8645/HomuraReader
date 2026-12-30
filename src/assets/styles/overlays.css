@@ -331,16 +331,19 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      left: 50%;
+      left: calc(50% + var(--reader-content-shift, 0px));
       top: 50%;
       transform: translate(-50%, -50%);
     }
     /* 以舞台中轴为基准定位左右栏页码，避免宽屏触及最大栏宽时页码向两侧漂移 */
     .md-reader-footer-folio.is-left {
-      left: calc(50% - var(--reader-gutter, 0px) / 2 - var(--reader-page-width, 50%) / 2);
+      left: calc(50% + var(--reader-content-shift, 0px) - var(--reader-gutter, 0px) / 2 - var(--reader-page-width, 50%) / 2);
     }
     .md-reader-footer-folio.is-right {
-      left: calc(50% + var(--reader-gutter, 0px) / 2 + var(--reader-page-width, 50%) / 2);
+      left: calc(50% + var(--reader-content-shift, 0px) + var(--reader-gutter, 0px) / 2 + var(--reader-page-width, 50%) / 2);
+    }
+    .md-reader-footer-folio.is-center {
+      left: calc(50% + var(--reader-content-shift, 0px));
     }
     .md-reader-footer-page-label {
       display: inline-flex;
@@ -942,7 +945,7 @@
       position: absolute;
       z-index: 26;
       top: max(22px, calc(var(--homura-safe-top, 0px) + 18px));
-      left: 50%;
+      left: calc(50% + var(--reader-content-shift, 0px));
       max-width: min(72vw, 760px);
       transform: translate3d(-50%, 0, 0) scale(1);
       transform-origin: center top;

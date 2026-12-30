@@ -81,6 +81,40 @@ test('窄屏按单页几何，不给双页预留中缝', () => {
   assert.equal(compact.padBottom, 60);
 });
 
+test('左右留白可独立设置，并直接决定正文可用宽度', () => {
+  const custom = resolveReaderMetrics({
+    width: 1400,
+    height: 800,
+    layout: { spread: 1, fontSize: 20, pageMargin: 'normal', pageMarginLeft: 120, pageMarginRight: 220 },
+    compact: false
+  });
+  assert.equal(custom.padLeft, 120);
+  assert.equal(custom.padRight, 220);
+  assert.equal(custom.textWidth, 1060);
+  assert.equal(custom.marginLeft, 120);
+  assert.equal(custom.marginRight, 220);
+
+  const legacy = resolveReaderMetrics({
+    width: 1800,
+    height: 900,
+    layout: { spread: 1, fontSize: 20, pageMargin: 'normal' },
+    compact: false
+  });
+  assert.equal(legacy.textWidth, 640);
+  assert.ok(legacy.marginLeft > 500 && legacy.marginRight > 500);
+});
+
+test('过大的左右留白按比例收缩，始终为正文保留最小宽度', () => {
+  const constrained = resolveReaderMetrics({
+    width: 390,
+    height: 844,
+    layout: { spread: 1, fontSize: 18, pageMarginLeft: 400, pageMarginRight: 200 },
+    compact: true
+  });
+  assert.equal(constrained.padLeft + constrained.padRight, 270);
+  assert.equal(constrained.textWidth, 120);
+});
+
 test('大字号在较窄桌面窗口自动退回单栏，宽屏下保持双栏并留足中缝与外边距', () => {
   const tightLargeFont = resolveReaderMetrics({
     width: 900,

@@ -230,6 +230,43 @@ test('小说切换滚动后按章节展开，切回分页和再次打开保留�
   assert.equal(reader.transitionStyle, 'scroll');
 }));
 
+test('原书 CSS 自带竖排时自动采用竖排度量，不沿用旧版误判的横排记录', () => fixture(async ({ reader, shelf }) => {
+  const verticalBook = {
+    id: 'original-vertical',
+    title: '原书竖排',
+    type: 'novel',
+    format: 'epub',
+    epubStyleSheets: {
+      main: '.epub-doc { -webkit-writing-mode: vertical-rl; -ms-writing-mode: tb-rl; writing-mode: vertical-rl; }'
+    },
+    chapters: [{
+      title: '卷一',
+      htmlContent: '<p>竖排正文。</p>',
+      shadowHtml: '<p>竖排正文。</p>'
+    }]
+  };
+  setSampleBooks(shelf, [verticalBook]);
+  shelf.progressMap = {
+    [verticalBook.id]: {
+      id: verticalBook.id,
+      ratio: 0,
+      layout: {
+        direction: 'ltr',
+        pagedDirection: 'ltr',
+        verticalText: false,
+        followBookLayout: true,
+        spread: 1
+      }
+    }
+  };
+
+  assert.equal(await reader.openBook(verticalBook.id), true);
+  assert.equal(reader.layoutConfig.verticalText, true);
+  assert.equal(reader.layoutConfig.direction, 'rtl');
+  assert.equal(reader.layoutConfig.pagedDirection, 'rtl');
+  assert.equal(reader.layoutConfig.rtlInvertButtons, true);
+}));
+
 test('竖排文字按书保存、重开恢复，切换横竖排保留所在章节且不改左右方向', () => fixture(async ({ reader, settings, shelf, records }) => {
   setSampleBooks(shelf, [{
     id: 'vertical-novel', type: 'novel', format: 'epub',
@@ -816,6 +853,7 @@ test('合集内切书在同大类间继承上一本完整排版，跨漫画与�
   reader.setFontFamily('song');
   reader.setLineHeight('loose');
   reader.setPageMargin('wide');
+  reader.setPageMargins(96, 144);
   reader.setVerticalText(true);
   reader.setFollowBookLayout(false);
 
@@ -828,6 +866,8 @@ test('合集内切书在同大类间继承上一本完整排版，跨漫画与�
   assert.equal(reader.layoutConfig.fontFamily, 'song');
   assert.equal(reader.layoutConfig.lineHeight, 'loose');
   assert.equal(reader.layoutConfig.pageMargin, 'wide');
+  assert.equal(reader.layoutConfig.pageMarginLeft, 96);
+  assert.equal(reader.layoutConfig.pageMarginRight, 144);
   assert.equal(reader.layoutConfig.verticalText, true);
   assert.equal(reader.layoutConfig.followBookLayout, false);
 
@@ -845,6 +885,7 @@ test('阅读设置「恢复默认」原子对齐「阅读默认值」，不改�
   settings.setReaderDefault('fontFamily', 'kai');
   settings.setReaderDefault('lineHeight', 'loose');
   settings.setReaderDefault('pageMargin', 'wide');
+  settings.setReaderMargins(108, 156);
   settings.setReaderDefault('spread', 1);
   settings.setReaderDefault('verticalText', true);
   settings.setReaderDefault('followBookLayout', false);
@@ -877,6 +918,7 @@ test('阅读设置「恢复默认」原子对齐「阅读默认值」，不改�
   reader.setFontFamily('song');
   reader.setLineHeight('tight');
   reader.setPageMargin('narrow');
+  reader.setPageMargins(72, 128);
   reader.setSpreadCount(2);
   reader.toggleCoverOffset();
   reader.setWebtoonFit('wide');
@@ -891,6 +933,8 @@ test('阅读设置「恢复默认」原子对齐「阅读默认值」，不改�
   assert.equal(reader.layoutConfig.fontFamily, 'kai');
   assert.equal(reader.layoutConfig.lineHeight, 'loose');
   assert.equal(reader.layoutConfig.pageMargin, 'wide');
+  assert.equal(reader.layoutConfig.pageMarginLeft, 108);
+  assert.equal(reader.layoutConfig.pageMarginRight, 156);
   assert.equal(reader.layoutConfig.spread, 1);
   assert.equal(reader.layoutConfig.coverOffset, true);
   assert.equal(reader.layoutConfig.webtoonFit, 'screen');
