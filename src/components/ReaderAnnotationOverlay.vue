@@ -152,8 +152,11 @@ let observer: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let frame = 0;
 let selectionFrame = 0;
+let selectionSettleTimer = 0;
 let pendingKey = '';
 let disposed = false;
+
+type SelectionCapableShadowRoot = ShadowRoot & { getSelection?: () => Selection | null };
 
 const pendingQuote = computed(() => pending.value?.range.toString().trim() || '');
 const inlineEditing = computed(() => annotations.current.find(item => item.id === inlineEditingId.value) || null);
@@ -229,8 +232,35 @@ function scheduleBoxes() {
   frame = requestAnimationFrame(refreshBoxes);
 }
 
+function shadowTextSelections(): Selection[] {
+  const viewport = props.viewport;
+  if (!viewport) return [];
+  const selections: Selection[] = [];
+  for (const host of viewport.querySelectorAll<HTMLElement>('.epub-shadow-host')) {
+    const shadow = host.shadowRoot as SelectionCapableShadowRoot | null;
+    try {
+      const selection = shadow?.getSelection?.();
+      if (selection?.rangeCount && !selection.isCollapsed && selection.toString().trim()) {
+        selections.push(selection);
+      }
+    } catch {
+      // 标准实现直接由 window.getSelection 返回 Shadow DOM 选区，无需此回退。
+    }
+  }
+  return selections;
+}
+
+function currentTextSelection(): Selection | null {
+  const documentSelection = window.getSelection?.() || null;
+  if (documentSelection?.rangeCount && !documentSelection.isCollapsed && documentSelection.toString().trim()) {
+    return documentSelection;
+  }
+  return shadowTextSelections()[0] || documentSelection;
+}
+
 function clearSelection() {
   window.getSelection?.()?.removeAllRanges?.();
+  for (const selection of shadowTextSelections()) selection.removeAllRanges?.();
   pendingKey = '';
   pending.value = null;
 }
@@ -239,7 +269,7 @@ function updatePendingSelection() {
   selectionFrame = 0;
   if (!annotations.mode || noteOpen.value) return;
   const viewport = props.viewport;
-  const selection = window.getSelection?.();
+  const selection = currentTextSelection();
   if (!viewport || !selection || selection.isCollapsed || !selection.rangeCount) {
     pendingKey = '';
     pending.value = null;
@@ -273,6 +303,15 @@ function updatePendingSelection() {
 function scheduleSelection() {
   if (selectionFrame || disposed) return;
   selectionFrame = requestAnimationFrame(updatePendingSelection);
+}
+
+function scheduleSelectionSettled() {
+  scheduleSelection();
+  if (selectionSettleTimer) window.clearTimeout(selectionSettleTimer);
+  selectionSettleTimer = window.setTimeout(() => {
+    selectionSettleTimer = 0;
+    scheduleSelection();
+  }, 80);
 }
 
 function apply(style: AnnotationStyle) {
@@ -370,6 +409,8 @@ watch(() => annotations.mode, active => {
 onMounted(() => {
   document.addEventListener('selectionchange', scheduleSelection);
   document.addEventListener('pointerup', scheduleSelection, true);
+  document.addEventListener('touchend', scheduleSelectionSettled, true);
+  document.addEventListener('contextmenu', scheduleSelectionSettled, true);
   document.addEventListener('keyup', scheduleSelection, true);
   const viewport = props.viewport;
   if (viewport) {
@@ -389,9 +430,12 @@ onBeforeUnmount(() => {
   disposed = true;
   document.removeEventListener('selectionchange', scheduleSelection);
   document.removeEventListener('pointerup', scheduleSelection, true);
+  document.removeEventListener('touchend', scheduleSelectionSettled, true);
+  document.removeEventListener('contextmenu', scheduleSelectionSettled, true);
   document.removeEventListener('keyup', scheduleSelection, true);
   if (frame) cancelAnimationFrame(frame);
   if (selectionFrame) cancelAnimationFrame(selectionFrame);
+  if (selectionSettleTimer) window.clearTimeout(selectionSettleTimer);
   observer?.disconnect();
   resizeObserver?.disconnect();
   props.viewport?.removeEventListener('scroll', scheduleBoxes, true);

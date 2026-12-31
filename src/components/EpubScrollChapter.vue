@@ -2,6 +2,7 @@
   <div
     ref="hostRef"
     class="epub-shadow-host epub-scroll-host select-text"
+    :class="{ 'is-annotating': annotations.mode }"
     :data-chapter-index="chapterIndex"
   ></div>
 </template>
@@ -16,6 +17,7 @@
 
 import { onBeforeUnmount, onMounted, shallowRef, watch, type PropType } from 'vue';
 import { useTtsStore } from '../stores/tts.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import {
   applyEpubScrollShadowStyles,
   mountEpubScrollChapterDom
@@ -36,6 +38,7 @@ const emit = defineEmits<{
 }>();
 
 const tts = useTtsStore();
+const annotations = useAnnotationStore();
 const hostRef = shallowRef<HTMLElement | null>(null);
 let shadowRoot: ShadowRoot | null = null;
 let mountedBookId = '';

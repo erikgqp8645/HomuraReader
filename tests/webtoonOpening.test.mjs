@@ -100,6 +100,7 @@ async function loadEpubScrollChapter() {
   compiled = compiled.replace(IMPORT_FROM_RE, (line, specifier) => {
     if (specifier === 'vue') return line.replace(specifier, vueUrl);
     if (specifier.endsWith('/tts.ts')) return "const useTtsStore = () => ({ isActive: false, bookId: '', chapterIndex: -1, currentText: '', followPaused: false, settings: { preferRubyText: false }, setFollowPaused() {}, startFromTextPrefix() {} });";
+    if (specifier.endsWith('/annotations.ts')) return 'const useAnnotationStore = () => ({ mode: false });';
     if (specifier.startsWith('../')) return line.replace(specifier, new URL('../src/components/' + specifier, import.meta.url).href);
     return line;
   });

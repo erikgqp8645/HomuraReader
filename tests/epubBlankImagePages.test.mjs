@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 
 import {
   buildEpubColumnLayoutCss,
+  buildEpubScrollLayoutCss,
   isMediaOnlyElement,
   measureEpubChapterColumns,
   mountEpubChapterDom,
@@ -50,6 +51,16 @@ test('epub-end-sentinel has zero line-height and font-size to avoid trailing bla
   assert.match(css, /\.epub-end-sentinel\s*\{[^}]*line-height:\s*0/);
   assert.match(css, /\.epub-end-sentinel\s*\{[^}]*font-size:\s*0/);
   assert.match(css, /\.epub-end-sentinel\s*\{[^}]*height:\s*0/);
+});
+
+test('Shadow DOM 在批注模式中恢复正文文本选择与移动端长按行为', () => {
+  const columnCss = buildEpubColumnLayoutCss(resolveEpubColumnGeometry(540, 720, true, 40));
+  const scrollCss = buildEpubScrollLayoutCss();
+  for (const css of [columnCss, scrollCss]) {
+    assert.match(css, /:host\(\.is-annotating\)[^{]*\{[^}]*user-select:\s*text\s*!important/);
+    assert.match(css, /:host\(\.is-annotating\)[^{]*\{[^}]*-webkit-user-select:\s*text\s*!important/);
+    assert.match(css, /:host\(\.is-annotating\)[^{]*\{[^}]*-webkit-touch-callout:\s*default\s*!important/);
+  }
 });
 
 test('user override CSS neutralizes leading/trailing page breaks, image border-radius, and pure-media wrappers', () => {

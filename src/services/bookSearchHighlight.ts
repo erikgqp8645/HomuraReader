@@ -70,7 +70,66 @@ function compactCharactersForRoot(root: Node, viewport: HTMLElement) {
       });
     }
   }
-  return { compact, entries };
+  return { compact, entries, textNodes };
+}
+
+function compactBoundaryIndex(
+  entries: CompactDomChar[],
+  textNodes: Text[],
+  container: Node,
+  offset: number,
+  side: 'start' | 'end',
+  viewport: HTMLElement
+) {
+  const order = new Map<Text, number>();
+  textNodes.forEach((node, index) => order.set(node, index));
+  const boundaryOrder = order.get(container as Text);
+  if (boundaryOrder !== undefined) {
+    for (let index = 0; index < entries.length; index++) {
+      const entry = entries[index];
+      const entryOrder = order.get(entry.node);
+      if (entryOrder === undefined || entryOrder < boundaryOrder) continue;
+      if (entryOrder > boundaryOrder) return index;
+      if (side === 'start' ? entry.end > offset : entry.start >= offset) return index;
+    }
+    return entries.length;
+  }
+
+  // Range 边界偶尔会落在元素节点而不是文本节点；用折叠 Range 比较得到同一结果。
+  const ownerDocument = viewport.ownerDocument || document;
+  const boundary = ownerDocument.createRange();
+  boundary.setStart(container, offset);
+  boundary.collapse(true);
+  for (let index = 0; index < entries.length; index++) {
+    const entry = entries[index];
+    const point = ownerDocument.createRange();
+    point.setStart(entry.node, side === 'start' ? entry.end : entry.start);
+    point.collapse(true);
+    const relation = boundary.compareBoundaryPoints(Range.START_TO_START, point);
+    if (side === 'start' ? relation < 0 : relation <= 0) return index;
+  }
+  return entries.length;
+}
+
+/** 读取普通 DOM 或 Shadow DOM 正文的紧凑文本。 */
+export function compactTextForRoot(root: Node, viewport: HTMLElement): string {
+  return compactCharactersForRoot(root, viewport).compact;
+}
+
+/** 按根内实际文本节点计算选区前后文，跳过 Shadow DOM 中的 style 等非正文节点。 */
+export function compactRangeTextForRoot(
+  root: Node,
+  range: Range,
+  viewport: HTMLElement
+): { before: string; selected: string; after: string } {
+  const { compact, entries, textNodes } = compactCharactersForRoot(root, viewport);
+  const start = compactBoundaryIndex(entries, textNodes, range.startContainer, range.startOffset, 'start', viewport);
+  const end = Math.max(start, compactBoundaryIndex(entries, textNodes, range.endContainer, range.endOffset, 'end', viewport));
+  return {
+    before: compact.slice(0, start),
+    selected: compact.slice(start, end),
+    after: compact.slice(end)
+  };
 }
 
 function rangeRectVisible(rect: DOMRect, viewportRect: DOMRect) {

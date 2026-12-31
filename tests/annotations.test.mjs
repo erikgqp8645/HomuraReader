@@ -64,6 +64,53 @@ test('批注锚点记录规范化字形、上下文与重复短句的正确偏�
   viewport.remove();
 });
 
+test('Shadow DOM 竖排正文可建立选区锚点并重新绘制批注', () => {
+  const chapterText = '本草述：气味甘平。';
+  const book = makeBook(`<p>${chapterText}</p>`);
+  const viewport = document.createElement('div');
+  viewport.getBoundingClientRect = () => new window.DOMRect(0, 0, 400, 600);
+  const host = document.createElement('div');
+  host.setAttribute('data-chapter-index', '0');
+  viewport.appendChild(host);
+  document.body.appendChild(viewport);
+
+  const shadow = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = 'body { writing-mode: vertical-rl; }';
+  const paragraph = document.createElement('p');
+  const textNode = document.createTextNode(chapterText);
+  paragraph.appendChild(textNode);
+  shadow.append(style, paragraph);
+
+  const range = selectTextNode(textNode, 4, 8);
+  const built = buildAnnotationAnchorFromRange(range, book, 0, 0);
+  assert.ok(built);
+  assert.equal(built.quote, '气味甘平');
+  assert.equal(built.anchor.compactText, '气味甘平');
+  assert.equal(built.anchor.prefix, '本草述:');
+  assert.equal(built.anchor.suffix, '。');
+  assert.equal(
+    built.anchor.compactOffset,
+    getChapterCompactText(book, 0).indexOf('气味甘平')
+  );
+
+  const annotation = {
+    id: 'shadow-a1',
+    bookId: 'book-1',
+    chapterIndex: 0,
+    style: 'yellow',
+    quote: built.quote,
+    note: '',
+    anchor: built.anchor,
+    createdAt: 1,
+    updatedAt: 1
+  };
+  const boxes = resolveAnnotationBoxes(annotation, viewport);
+  assert.equal(boxes.length, 1);
+  assert.equal(boxes[0].style, 'yellow');
+  viewport.remove();
+});
+
 test('批注在字体与分页重构后仍可凭原文锚点重新定位', () => {
   const book = makeBook('<p>子曰：学而时习之，不亦说乎？</p>');
   const viewport = document.createElement('div');

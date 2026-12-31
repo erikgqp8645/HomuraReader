@@ -570,9 +570,11 @@
       pointer-events: none !important;
     }
     .stage-is-annotating .md-reader-prose,
-    .stage-is-annotating .md-reader-prose * {
+    .stage-is-annotating .md-reader-prose *,
+    .stage-is-annotating .epub-shadow-host {
       user-select: text !important;
       -webkit-user-select: text !important;
+      -webkit-touch-callout: default !important;
     }
     /* 双页档位下的单页（章首页、首页单排）：补一栏空白，让正文从右页起排 */
     [data-reader-spread='double'] .reader-spread.is-single::before {

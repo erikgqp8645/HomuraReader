@@ -6,7 +6,11 @@
    ========================================================================== */
 
 import { findCompactTargetPosition, normalizeSearchText } from './bookSearchCore.ts';
-import { resolveTextSearchMatchInRoot } from './bookSearchHighlight.ts';
+import {
+  compactRangeTextForRoot,
+  compactTextForRoot,
+  resolveTextSearchMatchInRoot
+} from './bookSearchHighlight.ts';
 import type { Book, ReaderPage } from '../types.ts';
 
 export type AnnotationStyle = 'yellow' | 'green' | 'blue' | 'pink' | 'underline' | 'note';
@@ -155,10 +159,10 @@ export function getChapterCompactText(book: Book | null | undefined, chapterInde
 }
 
 function cachedRootCompact(root: HTMLElement): string {
-  const source = root.textContent || '';
+  const source = root.shadowRoot?.textContent || root.textContent || '';
   const cached = rootCompactCache.get(root);
   if (cached && cached.source === source) return cached.compact;
-  const compact = compactCanonicalText(source);
+  const compact = compactTextForRoot(root, root);
   rootCompactCache.set(root, { source, compact });
   return compact;
 }
@@ -197,18 +201,6 @@ function closestChapterRoot(node: Node): HTMLElement | null {
   return null;
 }
 
-function rangeTextBetween(startContainer: Node, startOffset: number, endContainer: Node, endOffset: number) {
-  if (typeof document === 'undefined') return '';
-  try {
-    const range = document.createRange();
-    range.setStart(startContainer, startOffset);
-    range.setEnd(endContainer, endOffset);
-    return range.toString();
-  } catch {
-    return '';
-  }
-}
-
 export function buildAnnotationAnchorFromRange(
   range: Range,
   book: Book | null | undefined,
@@ -222,8 +214,9 @@ export function buildAnnotationAnchorFromRange(
   if (!quote || quote.length > MAX_QUOTE_CHARS) return null;
   const compactText = compactCanonicalText(quote);
   if (!compactText) return null;
-  const before = compactCanonicalText(rangeTextBetween(root, 0, range.startContainer, range.startOffset));
-  const after = compactCanonicalText(rangeTextBetween(range.endContainer, range.endOffset, root, root.childNodes.length));
+  const context = compactRangeTextForRoot(root, range, root);
+  const before = context.before;
+  const after = context.after;
   const prefix = before.slice(-CONTEXT_CHARS);
   const suffix = after.slice(0, CONTEXT_CHARS);
   const chapterCompact = getChapterCompactText(book, chapterIndex);

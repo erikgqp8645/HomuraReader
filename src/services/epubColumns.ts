@@ -50,6 +50,7 @@ export interface EpubColumnPaginator {
 
 const EPUB_COLUMN_CACHE_LIMIT = 6;
 const USER_SHEET_CACHE_LIMIT = 8;
+const ANNOTATION_SELECTION_CSS = ':host(.is-annotating), :host(.is-annotating) * { user-select: text !important; -webkit-user-select: text !important; -webkit-touch-callout: default !important; }';
 const epubColumnPageCache = new WeakMap<Book, { chapters: Book['chapters']; layouts: Map<string, EpubColumnPageEntry[]> }>();
 const bookSheetCache = new WeakMap<Book, Map<string, CSSStyleSheet>>();
 const userSheetCache = new Map<string, CSSStyleSheet>();
@@ -201,7 +202,8 @@ export function buildEpubColumnLayoutCss(geometry: EpubColumnGeometry): string {
   return [
     `.epub-viewport { position: relative; width: ${geometry.width}px; height: ${geometry.height}px; overflow: hidden; contain: layout style paint; }`,
     `.epub-columns { width: ${geometry.width}px; height: ${geometry.height}px; column-width: ${columnWidth}px; column-gap: ${geometry.gap}px; column-fill: auto; -webkit-column-width: ${columnWidth}px; -webkit-column-gap: ${geometry.gap}px; }`,
-    '.epub-end-sentinel { display: inline-block; width: 0; height: 0; line-height: 0; font-size: 0; overflow: hidden; visibility: hidden; vertical-align: top; }'
+    '.epub-end-sentinel { display: inline-block; width: 0; height: 0; line-height: 0; font-size: 0; overflow: hidden; visibility: hidden; vertical-align: top; }',
+    ANNOTATION_SELECTION_CSS
   ].join('\n');
 }
 
@@ -210,7 +212,8 @@ export function buildEpubScrollLayoutCss(): string {
   return [
     ':host { display: block; width: 100%; user-select: text; -webkit-user-select: text; }',
     '.epub-doc { width: 100%; height: auto; }',
-    '.epub-doc img, .epub-doc svg { max-height: 85vh; max-height: 85dvh; }'
+    '.epub-doc img, .epub-doc svg { max-height: 85vh; max-height: 85dvh; }',
+    ANNOTATION_SELECTION_CSS
   ].join('\n');
 }
 

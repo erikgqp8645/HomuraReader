@@ -2,13 +2,13 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
   buildAnnotationAnchorFromRange,
-  compactCanonicalText,
   getPageCompactText,
   listBookAnnotations,
   saveBookAnnotations,
   type AnnotationStyle,
   type BookAnnotation
 } from '../services/annotations.ts';
+import { compactTextForRoot } from '../services/bookSearchHighlight.ts';
 import { useReaderStore } from './reader.ts';
 
 const MAX_NOTE_LENGTH = 5000;
@@ -77,7 +77,7 @@ export const useAnnotationStore = defineStore('annotations', () => {
       })();
     const chapterIndex = Number(chapterRoot?.dataset.chapterIndex);
     if (!chapterRoot || !Number.isInteger(chapterIndex) || chapterIndex < 0) return null;
-    const rootCompact = compactCanonicalText(chapterRoot.textContent || '');
+    const rootCompact = compactTextForRoot(chapterRoot, chapterRoot);
     const pages = reader.activePages;
     let pageIndex = reader.currentIndex;
     let bestDistance = Number.POSITIVE_INFINITY;

@@ -2,6 +2,7 @@
   <div
     ref="hostRef"
     class="reader-page-flow epub-shadow-host epub-column-host"
+    :class="{ 'is-annotating': annotations.mode }"
     :data-chapter-index="page.chapterIndex"
     :data-column-index="page.columnIndex ?? 0"
   ></div>
@@ -19,6 +20,7 @@ import { onBeforeUnmount, onMounted, shallowRef, watch, type PropType } from 'vu
 import { useReaderStore } from '../stores/reader.ts';
 import { useThemeStore } from '../stores/theme.ts';
 import { useTtsStore } from '../stores/tts.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import { useBookSearchStore } from '../stores/bookSearch.ts';
 import {
   applyEpubShadowStyles,
@@ -47,6 +49,7 @@ const emit = defineEmits<{
 const reader = useReaderStore();
 const theme = useThemeStore();
 const tts = useTtsStore();
+const annotations = useAnnotationStore();
 const bookSearch = useBookSearchStore();
 const hostRef = shallowRef<HTMLElement | null>(null);
 

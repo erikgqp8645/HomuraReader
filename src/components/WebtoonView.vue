@@ -495,6 +495,7 @@ function onNovelPointerMove(event: PointerEvent) {
 }
 
 function onNovelContextMenu(event: MouseEvent) {
+  if (annotations.mode) return;
   clearTtsHoverPreview();
   const hit = resolveNovelTextHitFromEvent(event);
   if (!hit) return;
@@ -509,6 +510,7 @@ function onNovelContextMenu(event: MouseEvent) {
 }
 
 function onNovelDblClick(event: MouseEvent) {
+  if (annotations.mode) return;
   if (isManga.value || !reader.currentBook?.id || !tts.isActive || tts.bookId !== reader.currentBook.id) return;
   if (findAnchorFromEvent(event)) return;
   const hit = resolveNovelTextHitFromEvent(event);
