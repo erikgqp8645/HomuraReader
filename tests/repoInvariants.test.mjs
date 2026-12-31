@@ -124,9 +124,9 @@ export function validateThreeWayCanvasColors(indexHtml, bootJs, themeStore) {
   }
 }
 
-export function validateOfficialRepoLock(updatesTs, externalTs) {
-  assert.match(updatesTs, /export const REPOSITORY_URL = 'https:\/\/github\.com\/Leon-Ning-san\/HomuraReader'/, 'updates.ts 必须锁定官方仓库 URL');
-  assert.match(externalTs, /const repositoryPath = '\/Leon-Ning-san\/HomuraReader'/, 'external.ts 必须锁定官方仓库白名单路径');
+export function validateRepositoryLock(updatesTs, externalTs) {
+  assert.match(updatesTs, /export const REPOSITORY_URL = 'https:\/\/github\.com\/erikgqp8645\/HomuraReader'/, 'updates.ts 必须锁定当前仓库 URL');
+  assert.match(externalTs, /const repositoryPath = '\/erikgqp8645\/HomuraReader'/, 'external.ts 必须锁定当前仓库白名单路径');
 }
 
 export function validateComponentScriptLangTs(source, file) {
@@ -199,7 +199,7 @@ test('破坏性夹具测试：每项仓库不变量在真实违规时都会失�
   assert.throws(() => validateCargoInvariants('rust-version = "1.86"\ntauri = { version = "2", features = [] }\nrusqlite = { features = ["bundled"] }\nimage = { version = "=0.25.5" }'));
   assert.throws(() => validatePdfjsAndGitignore("const PDFJS_ASSET_DIRS = ['cmaps'];", 'dist/\n'));
   assert.throws(() => validateThreeWayCanvasColors('#F2F1F5 #111112', '#F2F1F5 #111112 #000000', '#F2F1F5 #111112 #000000'));
-  assert.throws(() => validateOfficialRepoLock("export const REPOSITORY_URL = 'https://github.com/evil/fork'", "const repositoryPath = '/Leon-Ning-san/HomuraReader'"));
+  assert.throws(() => validateRepositoryLock("export const REPOSITORY_URL = 'https://github.com/evil/fork'", "const repositoryPath = '/erikgqp8645/HomuraReader'"));
   assert.throws(() => validateComponentScriptLangTs('<template><div/></template><script setup></script>', 'Broken.vue'));
   assert.throws(() => validateMarkdownRelativeLinks('见 [指南](missing.md)', 'docs/features.md', () => false), /missing\.md/);
   assert.throws(() => validateMarkdownRelativeLinks('<img src="../../.github/assets/nope.jpg" />', 'docs/i18n/README.en.md', () => false), /nope\.jpg/);
@@ -228,7 +228,7 @@ test('仓库当前版本、启动、CSP、Cargo、PDF.js、画布底色、更新
   validatePdfjsAndGitignore(viteConfig, gitignore);
   assert.ok(gitignore.split(/\r?\n/).includes('.homura-gdrive.json'), '.gitignore 必须忽略 .homura-gdrive.json 以防个人凭据误提交');
   validateThreeWayCanvasColors(indexHtml, bootJs, themeStore);
-  validateOfficialRepoLock(updatesTs, externalTs);
+  validateRepositoryLock(updatesTs, externalTs);
 
   const componentsRoot = new URL('src/components/', ROOT);
   for (const name of readdirSync(componentsRoot, { recursive: true })) {

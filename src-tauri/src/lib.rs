@@ -11,6 +11,7 @@ mod backgrounds;
 mod chm_archive;
 mod cover_thumb;
 mod desktop_archive;
+mod desktop_updater;
 mod dev_storybook;
 mod gdrive_books;
 mod gdrive_guide;
@@ -21,6 +22,9 @@ mod metadata_store;
 mod mobi_parser;
 mod native_import;
 mod native_reference;
+mod onedrive_books;
+mod onedrive_oauth;
+mod onedrive_sync;
 mod page_snapshot;
 mod storage_stats;
 mod sync_webdav;
@@ -119,20 +123,25 @@ fn window_titlebar_inset() -> f32 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(update_downloader::UpdateDownloadState::default())
+        .manage(desktop_updater::DesktopUpdaterState::default())
         .manage(desktop_archive::DesktopArchiveState::default())
         .manage(chm_archive::ChmArchiveState::default())
         .manage(native_reference::NativeReferenceState::default())
         .manage(metadata_store::MetadataState::default())
         .manage(dev_storybook::StorybookDevState::default())
         .manage(gdrive_oauth::GDriveState::default())
+        .manage(onedrive_oauth::OneDriveState::default())
         .manage(tts_audio_cache::TtsAudioCacheState::default())
         .manage(tts_local::TtsLocalState::default())
         .manage(tts_native::TtsNativeState::default())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .plugin(tauri_plugin_android_toast::init())
         .plugin(tauri_plugin_android_predictive_back::init())
         .plugin(tauri_plugin_android_installer::init())
@@ -164,6 +173,21 @@ pub fn run() {
             gdrive_books::gdrive_read_range,
             gdrive_sync::gdrive_sync_read,
             gdrive_sync::gdrive_sync_write,
+            onedrive_oauth::onedrive_load_status,
+            onedrive_oauth::onedrive_save_client_config,
+            onedrive_oauth::onedrive_activate_builtin,
+            onedrive_oauth::onedrive_start_oauth,
+            onedrive_oauth::onedrive_wait_oauth,
+            onedrive_oauth::onedrive_cancel_oauth,
+            onedrive_oauth::onedrive_set_root_folder,
+            onedrive_oauth::onedrive_disconnect,
+            onedrive_books::onedrive_check_connection,
+            onedrive_books::onedrive_list_folder,
+            onedrive_books::onedrive_search_files,
+            onedrive_books::onedrive_get_file_meta,
+            onedrive_books::onedrive_read_range,
+            onedrive_sync::onedrive_sync_read,
+            onedrive_sync::onedrive_sync_write,
             sync_webdav::sync_webdav_request,
             sync_webdav::sync_fingerprint_source,
             sync_webdav::sync_webdav_save_credentials,
@@ -174,6 +198,10 @@ pub fn run() {
             update_downloader::open_update_file,
             update_downloader::fetch_release_feed,
             update_downloader::fetch_release_assets,
+            desktop_updater::updater_check,
+            desktop_updater::updater_download,
+            desktop_updater::updater_cancel,
+            desktop_updater::updater_install_and_restart,
             text_decoder::decode_text_bytes,
             mobi_parser::parse_mobi_container,
             mobi_parser::parse_mobi_file_metadata,

@@ -13,8 +13,8 @@ export const MOCK_PACKAGE_INFO = {
   note: 'dmg 安装包（演示数据）',
   asset: {
     name: 'HOMURA_2.5.0_universal.dmg',
-    url: 'https://github.com/Leon-Ning-san/HomuraReader/releases',
-    browser_download_url: 'https://github.com/Leon-Ning-san/HomuraReader/releases',
+    url: 'https://github.com/erikgqp8645/HomuraReader/releases',
+    browser_download_url: 'https://github.com/erikgqp8645/HomuraReader/releases',
     size: MOCK_TOTAL_BYTES,
     downloadCount: 1280
   }
@@ -31,7 +31,7 @@ export function createMockReleases(): MockRelease[] {
       title: `HOMURA v${MOCK_NEXT_VERSION}`,
       publishedAt: '2026-12-20T10:00:00Z',
       dateLabel: '2026-12-20',
-      htmlUrl: 'https://github.com/Leon-Ning-san/HomuraReader/releases',
+      htmlUrl: 'https://github.com/erikgqp8645/HomuraReader/releases',
       notes: {
         intro: '新增应用内全局 Toast 提示系统与独立 Storybook 组件工作台。',
         itemCount: 5,
@@ -65,7 +65,7 @@ export function createMockReleases(): MockRelease[] {
       title: `HOMURA v${MOCK_CURRENT_VERSION}`,
       publishedAt: '2026-12-10T10:00:00Z',
       dateLabel: '2026-12-10',
-      htmlUrl: 'https://github.com/Leon-Ning-san/HomuraReader/releases',
+      htmlUrl: 'https://github.com/erikgqp8645/HomuraReader/releases',
       notes: {
         intro: '常规稳定性维护与阅读排版体验打磨。',
         itemCount: 2,
@@ -93,7 +93,7 @@ export function createEmptyNotesRelease(): MockRelease {
     title: `HOMURA v${MOCK_NEXT_VERSION}`,
     publishedAt: '2026-12-20T10:00:00Z',
     dateLabel: '2026-12-20',
-    htmlUrl: 'https://github.com/Leon-Ning-san/HomuraReader/releases',
+    htmlUrl: 'https://github.com/erikgqp8645/HomuraReader/releases',
     notes: { intro: '', itemCount: 0, groups: [] },
     assets: [MOCK_PACKAGE_INFO.asset]
   };

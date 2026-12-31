@@ -32,9 +32,9 @@ const ALLOWED_REDIRECT_HOSTS: &[&str] = &[
     "github-releases.githubusercontent.com",
     "codeload.github.com",
 ];
-const RELEASE_FEED_URL: &str = "https://github.com/Leon-Ning-san/HomuraReader/releases.atom";
+const RELEASE_FEED_URL: &str = "https://github.com/erikgqp8645/HomuraReader/releases.atom";
 const RELEASE_ASSETS_BASE_URL: &str =
-    "https://github.com/Leon-Ning-san/HomuraReader/releases/expanded_assets/";
+    "https://github.com/erikgqp8645/HomuraReader/releases/expanded_assets/";
 const ALLOWED_EXTENSIONS: &[&str] = &["apk", "dmg", "exe", "msi", "deb", "rpm", "appimage"];
 
 #[derive(Default)]
@@ -118,7 +118,7 @@ fn validate_file_name(file_name: &str) -> Result<(), DownloadCommandError> {
 fn validate_asset_url(value: &str) -> Result<Url, DownloadCommandError> {
     let url =
         Url::parse(value).map_err(|_| command_error("INVALID_URL", "Release 安装包地址无效。"))?;
-    let repository_prefix = "/Leon-Ning-san/HomuraReader/releases/download/";
+    let repository_prefix = "/erikgqp8645/HomuraReader/releases/download/";
     let lower_path = url.path().to_ascii_lowercase();
     let valid = url.scheme() == "https"
         && url.host_str() == Some("github.com")

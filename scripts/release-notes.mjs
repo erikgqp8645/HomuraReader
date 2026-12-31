@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 
 // 生成 Release 说明：静态安装信息 + 基于 Conventional Commits 的自动更新日志
-const repo = process.env.GITHUB_REPOSITORY || 'Leon-Ning-san/HomuraReader';
+const repo = process.env.GITHUB_REPOSITORY || 'erikgqp8645/HomuraReader';
 const server = process.env.GITHUB_SERVER_URL || 'https://github.com';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const tag = process.env.GITHUB_REF_NAME || `v${version}`;
@@ -118,10 +118,12 @@ ${changelog}
 | 平台 | 安装包 |
 | --- | --- |
 | macOS | \`.dmg\`（Universal，Apple Silicon + Intel） |
-| Windows | \`.msi\` 或 NSIS \`-setup.exe\` |
+| Windows | NSIS \`-setup.exe\` |
 | Linux | \`.deb\` / \`.rpm\` |
 | Android | \`.apk\`（arm64-v8a / armeabi-v7a） |
 
+> **自动更新**：macOS 与 Windows 已支持应用内自动下载并重启更新；原通过 \`.msi\` 安装的 Windows 用户建议卸载旧版并安装一次 NSIS 版以启用自动更新。
+>
 > **Android**：新设备优先选择 arm64-v8a；仅支持 32 位的旧设备请选择 armeabi-v7a。
 
 ## 🍎 macOS 首次打开

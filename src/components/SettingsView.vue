@@ -378,7 +378,7 @@
           <p class="settings-note settings-about-desc">{{ t('本地优先的 ACGN 阅读器') }}</p>
           <div class="settings-card-actions">
             <button type="button" class="settings-tonal-button" aria-haspopup="dialog"
-              :aria-expanded="updates.updateDialogOpen" @click="openUpdatePanel($event, updates.handlePrimaryUpdateAction)">{{ hasPendingInstall ? t('继续安装') : t('检查更新') }}</button>
+              :aria-expanded="updates.updateDialogOpen" @click="openUpdatePanel($event, updates.handlePrimaryUpdateAction)">{{ updateActionLabel }}</button>
             <button
               type="button"
               class="settings-text-button"
@@ -387,7 +387,7 @@
               @click="openUpdatePanel($event, updates.openChangelog)"
             >
               {{ t('更新日志') }}
-              <i v-if="hasNewRelease" class="about-log-new" :aria-label="t('有新版本')"></i>
+              <i v-if="showUpdateDot" class="about-log-new" :aria-label="t('有新版本')"></i>
             </button>
             <button type="button" class="settings-text-button" @click="openRepository">
               {{ t('开源仓库') }}
@@ -787,7 +787,7 @@
                   <div class="settings-list-row">
                     <span class="settings-value-copy">
                       <b>{{ t('检查更新') }}</b>
-                      <span>{{ hasPendingInstall ? t('安装包已就绪') : t('手动检查') }}</span>
+                      <span>{{ updateRowSubtitle }}</span>
                     </span>
                     <button
                       type="button"
@@ -796,9 +796,20 @@
                       :aria-expanded="updates.updateDialogOpen"
                       @click="openUpdatePanel($event, updates.handlePrimaryUpdateAction)"
                     >
-                      {{ hasPendingInstall ? t('继续安装') : t('立即检查') }}
+                      {{ updateDetailActionLabel }}
                     </button>
                   </div>
+                  <MdSwitch
+                    v-if="updates.isSeamlessDesktop"
+                    class="settings-list-row"
+                    :model-value="settings.autoDownloadUpdates"
+                    @update:model-value="settings.setAutoDownloadUpdates"
+                  >
+                    <span class="settings-value-copy">
+                      <b>{{ t('自动后台下载更新') }}</b>
+                      <span>{{ t('发现新版本时在后台静默下载，就绪后再提示重启') }}</span>
+                    </span>
+                  </MdSwitch>
                   <div class="settings-list-row">
                     <span class="settings-value-copy">
                       <b>{{ t('更新日志') }}</b>
@@ -811,7 +822,7 @@
                       @click="openUpdatePanel($event, updates.openChangelog)"
                     >
                       {{ t('查看') }}
-                      <i v-if="hasNewRelease" class="about-log-new" :aria-label="t('有新版本')"></i>
+                      <i v-if="showUpdateDot" class="about-log-new" :aria-label="t('有新版本')"></i>
                     </button>
                   </div>
                 </div>
@@ -1145,6 +1156,7 @@ import {
 import { useUpdateStore } from '../stores/updates.ts';
 import { useSyncStore } from '../stores/sync.ts';
 import { useGDriveStore } from '../stores/gdrive.ts';
+import { useOneDriveStore } from '../stores/onedrive.ts';
 import { useStatsStore } from '../stores/stats.ts';
 import { useViewport } from '../composables/useViewport.ts';
 import { buildSettingsSurroundClip, createSettingsTransition, measureSettingsTransition, scalePredictiveBackProgress, settingsSelectBackKey } from '../composables/useSettingsTransition.ts';
@@ -1185,6 +1197,7 @@ const { background: homeBackground } = useBackground(() => theme.homeBackground,
 const updates = useUpdateStore();
 const sync = useSyncStore();
 const gdrive = useGDriveStore();
+const onedrive = useOneDriveStore();
 const statsStore = useStatsStore();
 const runtimeLogs = useRuntimeLogStore();
 const statsDaysCount = computed(() => new Set([
@@ -1192,6 +1205,29 @@ const statsDaysCount = computed(() => new Set([
   ...statsStore.checkins.map(item => item.dateKey)
 ]).size);
 const { hasNewRelease, hasPendingInstall } = storeToRefs(updates);
+const updateActionLabel = computed(() => {
+  if (hasPendingInstall.value) return updates.isSeamlessDesktop ? t('重启更新') : t('继续安装');
+  if (updates.isSeamlessDesktop && updates.updateStatus === 'downloading' && !updates.backgroundDownloading) {
+    return t('查看进度');
+  }
+  return t('检查更新');
+});
+const updateDetailActionLabel = computed(() => {
+  if (hasPendingInstall.value) return updates.isSeamlessDesktop ? t('重启更新') : t('继续安装');
+  if (updates.isSeamlessDesktop && updates.updateStatus === 'downloading' && !updates.backgroundDownloading) {
+    return t('查看进度');
+  }
+  return t('立即检查');
+});
+const updateRowSubtitle = computed(() => {
+  if (hasPendingInstall.value) {
+    return updates.isSeamlessDesktop ? t('新版本已就绪，重启即可更新') : t('安装包已就绪');
+  }
+  return t('手动检查');
+});
+const showUpdateDot = computed(() => (
+  hasPendingInstall.value || (!updates.backgroundDownloading && hasNewRelease.value)
+));
 const appVersion = packageInfo.version;
 const { isCompact } = useViewport();
 const reader = useReaderStore();
@@ -1427,17 +1463,29 @@ const ttsCardSummary = computed(() => {
   return `${providerName} · ${rate}×`;
 });
 const activeSyncPendingCount = computed(() => {
+  if (onedrive.authorized && onedrive.syncEnabled) return onedrive.pendingCount;
   if (gdrive.authorized && gdrive.syncEnabled) return gdrive.pendingCount;
   if (sync.config.url && sync.enabled) return sync.pendingCount;
   return 0;
 });
-const syncCardConnected = computed(() => Boolean((sync.config.url && sync.enabled) || (gdrive.authorized && !gdrive.tokenInvalid)));
+const syncCardConnected = computed(() => Boolean(
+  (sync.config.url && sync.enabled)
+  || (gdrive.authorized && !gdrive.tokenInvalid)
+  || (onedrive.authorized && !onedrive.tokenInvalid)
+));
 const syncStatusBadge = computed(() => {
   const hasWebDav = Boolean(sync.config.url);
   const hasGDrive = Boolean(gdrive.authorized);
-  if (!hasWebDav && !hasGDrive) return t('暂无信息');
-  if (gdrive.tokenInvalid && !(hasWebDav && sync.enabled)) return t('授权已失效');
-  if (gdrive.authorized && gdrive.syncEnabled && gdrive.needsAppdataReauth && !(hasWebDav && sync.enabled)) {
+  const hasOneDrive = Boolean(onedrive.authorized);
+  if (!hasWebDav && !hasGDrive && !hasOneDrive) return t('暂无信息');
+  const anyOtherSyncHealthy = (hasWebDav && sync.enabled)
+    || (hasGDrive && gdrive.syncEnabled && !gdrive.tokenInvalid && !gdrive.needsAppdataReauth)
+    || (hasOneDrive && onedrive.syncEnabled && !onedrive.tokenInvalid && !onedrive.needsAppFolderReauth);
+  if (((hasGDrive && gdrive.tokenInvalid) || (hasOneDrive && onedrive.tokenInvalid)) && !syncCardConnected.value) {
+    return t('授权已失效');
+  }
+  if (((hasGDrive && gdrive.syncEnabled && gdrive.needsAppdataReauth)
+    || (hasOneDrive && onedrive.syncEnabled && onedrive.needsAppFolderReauth)) && !anyOtherSyncHealthy) {
     return t('待重新授权');
   }
   if (syncCardConnected.value) return t('已连接');
@@ -1446,7 +1494,7 @@ const syncStatusBadge = computed(() => {
 const hasSyncPending = computed(() => activeSyncPendingCount.value > 0);
 const syncCardNote = computed(() => {
   if (hasSyncPending.value) return t('待同步 {0} 项', { 0: activeSyncPendingCount.value });
-  return t('连接 WebDAV 或 Google Drive，在线阅读云端书籍或同步元数据。');
+  return t('连接 WebDAV、Google Drive 或 OneDrive，在线阅读云端书籍或同步元数据。');
 });
 const storageNativeText = computed(() =>
   diskStats.value ? formatBytes(diskStats.value.appBytes) : '0 B'

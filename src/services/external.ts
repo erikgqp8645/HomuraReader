@@ -21,7 +21,7 @@ function parseSafeExternalUrl(value: string) {
 function parseAllowedGithubUrl(value: string) {
   try {
     const url = parseSafeExternalUrl(value);
-    const repositoryPath = '/Leon-Ning-san/HomuraReader';
+    const repositoryPath = '/erikgqp8645/HomuraReader';
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.port) return null;
     if (url.pathname !== repositoryPath && !url.pathname.startsWith(`${repositoryPath}/`)) return null;
     return url;

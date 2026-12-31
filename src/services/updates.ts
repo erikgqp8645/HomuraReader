@@ -9,11 +9,11 @@
 import { isAndroid } from './platform.ts';
 import type { Release } from '../types.ts';
 
-export const REPOSITORY_URL = 'https://github.com/Leon-Ning-san/HomuraReader';
+export const REPOSITORY_URL = 'https://github.com/erikgqp8645/HomuraReader';
 export const RELEASES_PAGE_URL = `${REPOSITORY_URL}/releases`;
 export const LICENSE_PAGE_URL = `${REPOSITORY_URL}/blob/main/LICENSE`;
 
-const RELEASES_API_URL = 'https://api.github.com/repos/Leon-Ning-san/HomuraReader/releases?per_page=10';
+const RELEASES_API_URL = 'https://api.github.com/repos/erikgqp8645/HomuraReader/releases?per_page=10';
 const RELEASES_CACHE_KEY = 'homura_releases_cache_v1';
 const REQUEST_TIMEOUT = 12000;
 const CACHE_TTL = 5 * 60 * 1000;
@@ -232,10 +232,31 @@ export function formatReleaseDate(value: unknown) {
   return `${year}-${month}-${day}`;
 }
 
+export function buildReleaseFromUpdaterCheck(payload: {
+  version: string;
+  date?: string | null;
+  body?: string | null;
+}): NormalizedRelease {
+  const version = normalizeVersion(payload.version);
+  const tag = `v${version}`;
+  const publishedAt = typeof payload.date === 'string' ? payload.date : '';
+  return {
+    id: `updater:${tag}`,
+    version,
+    tag,
+    title: `HOMURA ${tag}`,
+    publishedAt,
+    dateLabel: publishedAt ? formatReleaseDate(publishedAt) : '',
+    htmlUrl: `${REPOSITORY_URL}/releases/tag/${encodeURIComponent(tag)}`,
+    notes: parseReleaseNotes(payload.body),
+    assets: []
+  };
+}
+
 function isAllowedReleaseUrl(value: unknown) {
   try {
     const url = new URL(String(value));
-    const repositoryPath = '/Leon-Ning-san/HomuraReader';
+    const repositoryPath = '/erikgqp8645/HomuraReader';
     return url.protocol === 'https:'
       && url.hostname === 'github.com'
       && (url.pathname === repositoryPath || url.pathname.startsWith(`${repositoryPath}/`));
@@ -607,7 +628,7 @@ export function parseExpandedAssetsHtml(html: string): NormalizedAsset[] {
 
     const fullUrl = urlObj.toString();
     if (!isAllowedReleaseUrl(fullUrl)) continue;
-    if (!urlObj.pathname.startsWith('/Leon-Ning-san/HomuraReader/releases/download/')) continue;
+    if (!urlObj.pathname.startsWith('/erikgqp8645/HomuraReader/releases/download/')) continue;
 
     let name = urlObj.pathname.split('/').pop() || '';
     try {
