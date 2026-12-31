@@ -37,6 +37,8 @@ const DIRECTIONS = ['ltr', 'rtl', 'vertical'];
 const WEBTOON_FITS = ['screen', 'medium', 'wide'];
 const LINE_HEIGHTS = ['tight', 'normal', 'loose'];
 const PAGE_MARGINS = ['narrow', 'normal', 'wide'];
+const READING_STYLES = ['modern', 'classic'];
+const SCRIPT_VARIANTS = ['original', 'simplified', 'traditional'];
 const DEFAULT_RUNTIME_LOG_LEVEL: RuntimeLogLevel = 'error';
 
 export const DEFAULT_READER_SETTINGS = Object.freeze({
@@ -44,6 +46,8 @@ export const DEFAULT_READER_SETTINGS = Object.freeze({
   pagedDirection: 'ltr',
   directionByBook: true,
   verticalText: false,
+  readingStyle: 'modern',
+  scriptVariant: 'original',
   verticalAutoRtl: true,
   followBookLayout: true,
   spread: 2,
@@ -86,6 +90,12 @@ function normalizeReaderDefaults(value: unknown) {
       ? source.directionByBook
       : !DIRECTIONS.includes(source.direction as string),
     verticalText: source.verticalText === true,
+    readingStyle: READING_STYLES.includes(source.readingStyle as string)
+      ? (source.readingStyle as 'modern' | 'classic')
+      : DEFAULT_READER_SETTINGS.readingStyle,
+    scriptVariant: SCRIPT_VARIANTS.includes(source.scriptVariant as string)
+      ? (source.scriptVariant as 'original' | 'simplified' | 'traditional')
+      : DEFAULT_READER_SETTINGS.scriptVariant,
     verticalAutoRtl: typeof source.verticalAutoRtl === 'boolean'
       ? source.verticalAutoRtl
       : DEFAULT_READER_SETTINGS.verticalAutoRtl,

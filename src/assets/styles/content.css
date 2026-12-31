@@ -279,6 +279,29 @@
       color: var(--md-primary);
     }
 
+    /* 古籍版式：朱砂句读。与分页测量器共用同一份包裹后的 HTML，字宽不变。 */
+    .md-reader-prose .reader-classic-punct {
+      color: color-mix(in oklab, #b33824 88%, var(--md-reader-ink, var(--md-on-surface)));
+      font-style: normal;
+    }
+
+    .reader-page.is-classic .md-reader-prose {
+      text-align: start;
+    }
+
+    .reader-page.is-classic .md-reader-prose .reader-chapter-title {
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+
+    .reader-page.is-classic .md-reader-prose .reader-chapter-rule {
+      inline-size: 0.5px;
+      block-size: 2.8em;
+      margin-block: 0;
+      margin-inline: auto;
+      background: color-mix(in oklab, var(--md-reader-ink, var(--md-on-surface)) 42%, transparent);
+    }
+
     /* TTS 朗读当前句锚点：视觉高亮交由弹簧叠加层绘制，此处仅保留透明定位锚点 */
     [data-homura-tts-active] {
       background-color: transparent;

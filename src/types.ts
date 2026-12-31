@@ -204,6 +204,8 @@ export interface ReaderLayoutConfig {
   direction?: 'horizontal' | 'vertical' | string;
   pagedDirection?: string;
   verticalText?: boolean;
+  readingStyle?: 'modern' | 'classic';
+  scriptVariant?: 'original' | 'simplified' | 'traditional';
   followBookLayout?: boolean;
   spread?: number | string;
   fontSize?: number | string;

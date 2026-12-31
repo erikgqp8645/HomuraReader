@@ -251,16 +251,20 @@ export function resolveReaderMetrics({ width, height, layout = {}, compact = fal
   // 双页在窄窗口或大字号下会挤成细条，每栏至少保留 300px 或 13 个字宽，不足时自动退回单页。
   const minDoubleColumnWidth = Math.max(300, Math.round(fontSize * 13));
   const isDouble = wantsDouble && doubleWidth >= minDoubleColumnWidth;
-  const textWidth = hasCustomMargin
+  const pageWidth = hasCustomMargin
     ? (isDouble ? doubleWidth : innerWidth)
     : (isDouble ? Math.min(DOUBLE_PAGE_MAX, doubleWidth) : Math.min(SINGLE_PAGE_MAX, innerWidth));
-  const renderedWidth = isDouble ? textWidth * 2 + gutter : textWidth;
+  const renderedWidth = isDouble ? pageWidth * 2 + gutter : pageWidth;
   const centeredSpace = Math.max(0, innerWidth - renderedWidth) / 2;
   const padX = padLeft;
   const marginLeft = Math.round(padLeft + centeredSpace);
   const marginRight = Math.round(padRight + centeredSpace);
 
-  const textHeight = Math.max(160, safeHeight - padTop - padBottom - FOLIO_HEIGHT);
+  const pageTextHeight = Math.max(160, safeHeight - padTop - padBottom - FOLIO_HEIGHT);
+  const classic = layout.readingStyle === 'classic';
+  const frameInset = classic ? Math.max(compact ? 10 : 14, Math.round(fontSize * (compact ? 0.72 : 0.9))) : 0;
+  const textWidth = Math.max(96, pageWidth - frameInset * 2);
+  const textHeight = Math.max(120, pageTextHeight - frameInset * 2);
 
   return {
     padX,
@@ -273,8 +277,11 @@ export function resolveReaderMetrics({ width, height, layout = {}, compact = fal
     gutter: isDouble ? gutter : 0,
     folioHeight: FOLIO_HEIGHT,
     isDouble,
-    textWidth: Math.round(textWidth),
-    textHeight: Math.round(textHeight)
+    textWidth: Math.round(pageWidth),
+    textHeight: Math.round(pageTextHeight),
+    proseWidth: Math.round(textWidth),
+    proseHeight: Math.round(textHeight),
+    frameInset
   };
 }
 
@@ -286,7 +293,10 @@ export function resolveProseStyle(layout: ReaderLayoutPrefs = {}, _metrics: Reco
     '--reader-font-size': `${fontSize}px`,
     '--reader-line-height': String(resolveLineHeight(layout.lineHeight)),
     '--reader-para-gap': `${(fontSize * 0.42).toFixed(1)}px`,
-    '--reader-writing-mode': layout.verticalText && layout.direction !== 'vertical' ? 'vertical-rl' : 'horizontal-tb'
+    '--reader-writing-mode': layout.verticalText && layout.direction !== 'vertical' ? 'vertical-rl' : 'horizontal-tb',
+    '--reader-reading-style': layout.readingStyle === 'classic' ? 'classic' : 'modern',
+    '--reader-column-pitch': `${(fontSize * resolveLineHeight(layout.lineHeight)).toFixed(2)}px`,
+    '--reader-frame-inset': `${layout.readingStyle === 'classic' ? Math.max(14, Math.round(fontSize * 0.9)) : 0}px`
   };
 }
 

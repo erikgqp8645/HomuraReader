@@ -1,6 +1,6 @@
 <template>
   <!-- 纸页：整块画布是纸，正文栏按舞台下发的宽度排版，页脚单独占 24px -->
-  <article class="reader-page">
+  <article class="reader-page" :class="{ 'is-classic': reader.layoutConfig.readingStyle === 'classic' && page.type !== 'epub-column' }">
     <EpubColumnCard
       v-if="page.type === 'epub-column'"
       :page="page"

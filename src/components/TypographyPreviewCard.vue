@@ -25,7 +25,7 @@
 
     <div
       class="typography-preview-stage"
-      :class="[paperClass, { 'is-vertical': verticalText, 'is-margin-active': marginPulse }]"
+      :class="[paperClass, { 'is-vertical': verticalText, 'is-classic': readingStyle === 'classic', 'is-margin-active': marginPulse }]"
       :data-mode="previewMode"
       :data-black="previewBlack"
       :style="stageStyle"
@@ -76,10 +76,12 @@ const props = withDefaults(defineProps<{
   pageMarginLeft?: number | null;
   pageMarginRight?: number | null;
   verticalText?: boolean;
+  readingStyle?: 'modern' | 'classic';
   fontSummary?: string;
   bookExcerpt?: string;
 }>(), {
   verticalText: false,
+  readingStyle: 'modern',
   pageMarginLeft: null,
   pageMarginRight: null,
   fontSummary: '',
@@ -256,6 +258,23 @@ onBeforeUnmount(() => {
 
 .typography-preview-stage.is-paper-settings[data-mode="dark"][data-black="pure"] {
   --preview-paper: var(--md-canvas-black);
+}
+
+.typography-preview-stage.is-classic::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: 3;
+  border: 1px solid color-mix(in oklab, var(--preview-ink) 64%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--preview-paper),
+    inset 0 0 0 3px color-mix(in oklab, var(--preview-ink) 44%, transparent);
+  pointer-events: none;
+}
+
+.typography-preview-stage.is-classic .typography-preview-content {
+  padding: 9px 12px;
+  color: color-mix(in oklab, var(--preview-ink) 92%, transparent);
 }
 
 .typography-preview-stage.is-paper-parchment {

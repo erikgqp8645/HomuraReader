@@ -423,6 +423,8 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
       reader.layoutConfig.pageMarginRight,
       reader.layoutConfig.spread,
       reader.layoutConfig.verticalText,
+      reader.layoutConfig.readingStyle,
+      reader.layoutConfig.scriptVariant,
       reader.layoutConfig.followBookLayout
     ],
     () => {

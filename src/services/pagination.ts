@@ -13,6 +13,7 @@ import { ensureNativePageAsset, shouldFallbackNativeArchive } from './nativeArch
 import { isAndroid } from './platform.ts';
 import { createEpubColumnPaginator, shouldUseEpubColumns } from './epubColumns.ts';
 import { protectInlineFootnoteMarkers, protectInlineFootnoteMarkersHtml } from './epubFootnotes.ts';
+import { decorateClassicPunctuationHtml } from './classicTypography.ts';
 import { isIgnorableInlineAnchor, isTocLinkNode, normalizeInlineLinkLists } from './sanitize.ts';
 import type { Book, ChapterItem, ReaderPage, ReaderLayoutConfig } from '../types.ts';
 
@@ -889,7 +890,7 @@ const BLOCK_CHILD_TAGS = new Set([
 ]);
 
 // EPUB 常把整章包在 section/div 里；结构容器必须拆开分页，否则含图或混排的整章会被裁成一页。
-export function collectNovelBlocks(html: string) {
+export function collectNovelBlocks(html: string, options: { classic?: boolean } = {}) {
   const wrapper = document.createElement('div');
   wrapper.innerHTML = html || '';
   normalizeInlineLinkLists(wrapper);
@@ -1011,6 +1012,9 @@ export function collectNovelBlocks(html: string) {
   }
 
   pushChildrenWithInlineGrouping(wrapper, true);
+  if (options.classic) {
+    for (const block of blocks) block.html = decorateClassicPunctuationHtml(block.html);
+  }
   return blocks;
 }
 
@@ -1026,8 +1030,8 @@ function computeNovelMetrics(layoutConfig: ReaderLayoutConfig) {
     layout: layoutConfig as unknown as Parameters<typeof resolveReaderMetrics>[0]['layout'],
     compact: vw < 900
   });
-  const contentWidth = metrics.textWidth;
-  const availableTextHeight = metrics.textHeight;
+  const contentWidth = metrics.proseWidth ?? metrics.textWidth;
+  const availableTextHeight = metrics.proseHeight ?? metrics.textHeight;
   const verticalText = layoutConfig.verticalText === true && layoutConfig.direction !== 'vertical';
   const cacheKey = [
     contentWidth,
@@ -1039,6 +1043,8 @@ function computeNovelMetrics(layoutConfig: ReaderLayoutConfig) {
     layoutConfig.lineHeight || 'normal',
     layoutConfig.pageMargin || 'normal',
     verticalText ? 'vertical-rl' : 'horizontal-tb',
+    layoutConfig.readingStyle === 'classic' ? 'classic' : 'modern',
+    layoutConfig.scriptVariant || 'original',
     layoutConfig.followBookLayout === false ? 'uniform' : 'book'
   ].join('|');
   return { contentWidth, availableTextHeight, availableBlockExtent: verticalText ? contentWidth : availableTextHeight, verticalText, cacheKey, metrics };
@@ -1077,10 +1083,11 @@ function chapterNumberFromTitle(title: string | null | undefined, chapterIndex: 
   return parsed && parsed > 0 ? parsed : chapterIndex + 1;
 }
 
-function buildChapterOpener(title: string | null | undefined, chapterIndex: number) {
+function buildChapterOpener(title: string | null | undefined, chapterIndex: number, classic = false) {
   const number = String(chapterNumberFromTitle(title, chapterIndex));
+  const safeTitle = classic ? decorateClassicPunctuationHtml(escapeHtml(title)) : escapeHtml(title);
   return `<div class="reader-chapter">`
-    + `<h2 class="reader-chapter-title">${escapeHtml(title)}</h2>`
+    + `<h2 class="reader-chapter-title">${safeTitle}</h2>`
     + `<div class="reader-chapter-rule" aria-hidden="true"></div>`
     + `<span class="reader-chapter-num" aria-hidden="true">${number}</span>`
     + `</div>`;
@@ -1093,7 +1100,8 @@ export function getNovelPaginationKey(layoutConfig: ReaderLayoutConfig) {
 // 单章分页：返回这一章切出来的所有页，不写页面序号（由 paginator 统一编号）。
 function* paginateNovelChapter(chap: ChapterItem, chapterIndex: number, measurer: HTMLElement, availableTextHeight: number): Generator<void, NovelChapterPage[]> {
   const title = chap.title || `第 ${chapterIndex + 1} 章`;
-  const blocks = collectNovelBlocks(chap.htmlContent || '');
+  const classic = measurer.dataset.readingStyle === 'classic';
+  const blocks = collectNovelBlocks(chap.htmlContent || '', { classic });
   const chapterPages: NovelChapterPage[] = [];
   yield;
 
@@ -1113,7 +1121,7 @@ function* paginateNovelChapter(chap: ChapterItem, chapterIndex: number, measurer
     : blocks;
 
   // 章首页作为整章第一块参与测量：标题、分隔线、章序号都被算进页高。
-  const openerHtml = buildChapterOpener(title, chapterIndex);
+  const openerHtml = buildChapterOpener(title, chapterIndex, classic);
   let currentPageParts = illustration ? [] : [openerHtml];
   measurer.innerHTML = illustration ? '' : openerHtml;
 
@@ -1209,6 +1217,7 @@ export function createNovelPaginator(book: Book, layoutConfig: ReaderLayoutConfi
   measurer.style.writingMode = proseStyle['--reader-writing-mode'];
   measurer.style.textOrientation = 'mixed';
   measurer.style.letterSpacing = '0.01em';
+  measurer.dataset.readingStyle = proseStyle['--reader-reading-style'] || 'modern';
   // 与纸页正文流同高，保证插图、百分比高度在测量与渲染两侧解析到同一尺寸。
   measurer.style.height = metrics.availableTextHeight + 'px';
   measurer.style.setProperty('--reader-flow-height', metrics.availableTextHeight + 'px');
@@ -1265,7 +1274,7 @@ export function createNovelPaginator(book: Book, layoutConfig: ReaderLayoutConfi
         list.push({
           pageNumber: list.length + 1,
           title: chapterTitle,
-          html: chap.chmLazy ? '' : buildChapterOpener(chapterTitle, cIdx) + (chap.htmlContent || '<p>（本章无正文内容）</p>'),
+          html: chap.chmLazy ? '' : buildChapterOpener(chapterTitle, cIdx, metrics.cacheKey.includes('|classic|')) + (chap.htmlContent || '<p>（本章无正文内容）</p>'),
           chapterIndex: cIdx,
           provisional: true
         });

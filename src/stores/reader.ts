@@ -98,6 +98,8 @@ interface ReaderLayout {
   direction: string;
   pagedDirection: string;
   verticalText: boolean;
+  readingStyle: 'modern' | 'classic';
+  scriptVariant: 'original' | 'simplified' | 'traditional';
   followBookLayout: boolean;
   spread: number;
   coverOffset: boolean;
@@ -118,6 +120,8 @@ const LAYOUT_DIRECTIONS = ['ltr', 'rtl', 'vertical'];
 const WEBTOON_FITS = ['screen', 'medium', 'wide'];
 const LINE_HEIGHTS = READER_LINE_HEIGHT_OPTIONS.map(option => option.value);
 const PAGE_MARGINS = READER_MARGIN_OPTIONS.map(option => option.value);
+const READING_STYLES = ['modern', 'classic'];
+const SCRIPT_VARIANTS = ['original', 'simplified', 'traditional'];
 export const WEBTOON_FIT_LABELS = { screen: '完整单张', medium: '适中宽幅', wide: '超宽满屏' };
 export const NOVEL_FONT_MIN = 14;
 export const NOVEL_FONT_MAX = 28;
@@ -674,6 +678,7 @@ export const useReaderStore = defineStore('reader', () => {
     if (!book) return next;
     const isMangaBook = book.type === 'manga' || book.format === 'pdf';
     if (isMangaBook) next.verticalText = false;
+    if (isMangaBook) next.readingStyle = 'modern';
     // PDF 版式固定、字号小，双页并排会挤成一团：首次打开默认单页
     if (book.format === 'pdf') next.spread = 1;
     if (settings.readerDefaults.directionByBook && !next.verticalText) {
@@ -696,6 +701,8 @@ export const useReaderStore = defineStore('reader', () => {
 
     if (LAYOUT_DIRECTIONS.includes(saved.direction)) next.direction = saved.direction;
     if (typeof saved.verticalText === 'boolean') next.verticalText = saved.verticalText;
+    if (READING_STYLES.includes(saved.readingStyle as string)) next.readingStyle = saved.readingStyle as ReaderLayout['readingStyle'];
+    if (SCRIPT_VARIANTS.includes(saved.scriptVariant as string)) next.scriptVariant = saved.scriptVariant as ReaderLayout['scriptVariant'];
     if (typeof saved.followBookLayout === 'boolean') next.followBookLayout = saved.followBookLayout;
     if (saved.spread === 1 || saved.spread === 2) next.spread = saved.spread;
     if (typeof saved.coverOffset === 'boolean') next.coverOffset = saved.coverOffset;
@@ -753,6 +760,8 @@ export const useReaderStore = defineStore('reader', () => {
       || layoutConfig.pageMarginLeft !== target.pageMarginLeft
       || layoutConfig.pageMarginRight !== target.pageMarginRight
       || layoutConfig.verticalText !== target.verticalText
+      || layoutConfig.readingStyle !== target.readingStyle
+      || layoutConfig.scriptVariant !== target.scriptVariant
     ) {
       return false;
     }
@@ -775,6 +784,8 @@ export const useReaderStore = defineStore('reader', () => {
     const prevDirection = layoutConfig.direction;
     const prevSpread = layoutConfig.spread;
     const prevVerticalText = layoutConfig.verticalText;
+    const prevReadingStyle = layoutConfig.readingStyle;
+    const prevScriptVariant = layoutConfig.scriptVariant;
     const prevFollowBookLayout = layoutConfig.followBookLayout;
     const prevFontSize = layoutConfig.fontSize;
     const prevFontFamily = layoutConfig.fontFamily;
@@ -812,6 +823,8 @@ export const useReaderStore = defineStore('reader', () => {
       assign('pageMarginLeft', target.pageMarginLeft);
       assign('pageMarginRight', target.pageMarginRight);
       assign('verticalText', target.verticalText);
+      assign('readingStyle', target.readingStyle);
+      assign('scriptVariant', target.scriptVariant);
       if (hasShadowLayout) {
         assign('followBookLayout', target.followBookLayout);
       }
@@ -826,6 +839,8 @@ export const useReaderStore = defineStore('reader', () => {
         layoutConfig.direction !== 'vertical' && (
           prevSpread !== layoutConfig.spread
           || prevVerticalText !== layoutConfig.verticalText
+          || prevReadingStyle !== layoutConfig.readingStyle
+          || prevScriptVariant !== layoutConfig.scriptVariant
           || (hasShadowLayout && prevFollowBookLayout !== layoutConfig.followBookLayout)
           || prevFontSize !== layoutConfig.fontSize
           || prevFontFamily !== layoutConfig.fontFamily
@@ -1568,6 +1583,7 @@ export const useReaderStore = defineStore('reader', () => {
   function setDirection(dir: string) {
     if (!LAYOUT_DIRECTIONS.includes(dir)) return;
     const prevDir = layoutConfig.direction;
+    if (layoutConfig.readingStyle === 'classic' && dir !== 'rtl') layoutConfig.readingStyle = 'modern';
     if (dir !== 'vertical') layoutConfig.pagedDirection = dir;
     else if (prevDir !== 'vertical') layoutConfig.pagedDirection = prevDir;
     layoutConfig.direction = dir;
@@ -1703,6 +1719,7 @@ export const useReaderStore = defineStore('reader', () => {
     if (!currentBook.value || currentBook.value.type === 'manga' || layoutConfig.direction === 'vertical') return;
     const vertical = !!value;
     const patch: Record<string, unknown> = { verticalText: vertical };
+    if (!vertical && layoutConfig.readingStyle === 'classic') patch.readingStyle = 'modern';
     if (settings.readerDefaults.verticalAutoRtl) {
       const linkedDir = vertical ? 'rtl' : 'ltr';
       patch.direction = linkedDir;
@@ -1715,7 +1732,29 @@ export const useReaderStore = defineStore('reader', () => {
 
   function setFollowBookLayout(value: boolean) {
     if (!currentBook.value || !hasEpubShadowContent(currentBook.value)) return;
+    if (layoutConfig.readingStyle === 'classic' && value) return;
     updateNovelTypography({ followBookLayout: !!value });
+    touchProgress();
+  }
+
+  function setReadingStyle(value: string) {
+    const book = currentBook.value;
+    if (!book || !READING_STYLES.includes(value)) return;
+    if (book.type === 'manga' || book.format === 'pdf') return;
+    if (value === 'classic') {
+      const patch: Record<string, unknown> = {
+        readingStyle: 'classic',
+        verticalText: true,
+        direction: 'rtl',
+        pagedDirection: 'rtl',
+        rtlInvertButtons: true
+      };
+      if (hasEpubShadowContent(book)) patch.followBookLayout = false;
+      if (layoutConfig.fontFamily === 'system') patch.fontFamily = 'song';
+      updateNovelTypography(patch);
+    } else {
+      updateNovelTypography({ readingStyle: 'modern' });
+    }
     touchProgress();
   }
 
@@ -2255,6 +2294,7 @@ export const useReaderStore = defineStore('reader', () => {
     setPageMargin,
     setPageMargins,
     setVerticalText,
+    setReadingStyle,
     setFollowBookLayout,
     setCustomCover,
     goNextPage,

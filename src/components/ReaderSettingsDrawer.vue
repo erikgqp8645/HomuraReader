@@ -69,9 +69,20 @@
           :page-margin-left="config.pageMarginLeft"
           :page-margin-right="config.pageMarginRight"
           :vertical-text="config.verticalText && !isVertical"
+          :reading-style="config.readingStyle || 'modern'"
           :font-summary="fontSummary"
           :book-excerpt="previewBookExcerpt"
         />
+
+        <section class="reader-settings-card" aria-label="版式风格">
+          <MdSegmentedRow
+            class="reader-settings-row reader-settings-segment-row"
+            label="版式风格"
+            :model-value="config.readingStyle || 'modern'"
+            :options="readingStyleOptions"
+            @update:model-value="value => reader.setReadingStyle(String(value))"
+          />
+        </section>
 
         <section class="reader-settings-card reader-settings-font" aria-labelledby="reader-font-size-label">
           <div class="reader-settings-row-head">
@@ -163,7 +174,7 @@
             <MdInfoHint v-if="!allowSpreadChoice" :label="t('页面布局')">{{ t('当前屏幕按单页显示，窗口变宽后可选择双页。') }}</MdInfoHint>
           </template>
         </MdSegmentedRow>
-        <div v-if="canFollowBookLayout" class="reader-settings-row reader-settings-switch">
+        <div v-if="canFollowBookLayout && config.readingStyle !== 'classic'" class="reader-settings-row reader-settings-switch">
           <MdSwitch :model-value="config.followBookLayout" @update:model-value="reader.setFollowBookLayout">{{ t('跟随原书排版') }}</MdSwitch>
         </div>
         <div v-if="isVertical && isManga" class="reader-settings-row">
@@ -414,6 +425,11 @@ const directions = [
 const writingModes = [
   { value: 'horizontal', label: '横排' },
   { value: 'vertical', label: '竖排', title: '文字从上往下，各列从右往左排列' }
+];
+
+const readingStyleOptions = [
+  { value: 'modern', label: '现代', title: '现代书页排版' },
+  { value: 'classic', label: '古籍', title: '竖排右起、版框界栏与朱砂标点' }
 ];
 
 const transitionOptions = TRANSITION_OPTIONS.map(({ value, label }) => ({ value, label }));
