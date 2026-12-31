@@ -68,9 +68,12 @@ const drawer = await compile('ReaderTocDrawer', [
   ["'./TocTreeList.vue'", `'${tocTree}'`],
   ["import { useReaderStore } from '../stores/reader.ts';", 'const useReaderStore = () => globalThis.tocTestReader;'],
   ["import { useThemeStore } from '../stores/theme.ts';", "const useThemeStore = () => ({ readerSurfaceMode: 'settings', effectiveSurfaceMode: 'light', pureBlackMode: false });"],
+  ["import { useAnnotationStore } from '../stores/annotations.ts';", "const useAnnotationStore = () => ({ supported: false, current: [], activeId: '', update() {}, remove() {}, async jumpTo() { return false; } });"],
   ["'../stores/ui.ts'", `'${new URL('../src/stores/ui.ts', import.meta.url).href}'`],
   ["'../services/tocTree.ts'", `'${new URL('../src/services/tocTree.ts', import.meta.url).href}'`],
   ["'../services/bookmarks.ts'", `'${new URL('../src/services/bookmarks.ts', import.meta.url).href}'`],
+  ["'../services/annotations.ts'", `'${new URL('../src/services/annotations.ts', import.meta.url).href}'`],
+  ["'../services/chineseConversion.ts'", `'${new URL('../src/services/chineseConversion.ts', import.meta.url).href}'`],
   ["'../services/readerLayout.ts'", `'${new URL('../src/services/readerLayout.ts', import.meta.url).href}'`]
 ]);
 const { default: ReaderTocDrawer } = await import(drawer);

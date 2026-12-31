@@ -265,10 +265,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 4px;
   z-index: 3;
-  border: 1px solid color-mix(in oklab, var(--preview-ink) 64%, transparent);
-  box-shadow:
-    inset 0 0 0 2px var(--preview-paper),
-    inset 0 0 0 3px color-mix(in oklab, var(--preview-ink) 44%, transparent);
+  border: 3px double color-mix(in oklab, var(--preview-ink) 58%, transparent);
   pointer-events: none;
 }
 

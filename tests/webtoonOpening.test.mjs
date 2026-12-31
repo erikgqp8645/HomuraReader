@@ -123,6 +123,7 @@ async function loadWebtoonView() {
       return "const useTtsStore = () => ({ isActive: false, bookId: '', chapterIndex: -1, currentText: '', followPaused: false, settings: { preferRubyText: false }, setFollowPaused() {}, startFromTextPrefix() {} });";
     }
     if (specifier.endsWith('/ui.ts')) return 'const useUiStore = () => ({ readerDrawerOpen: false, imagePreview: null });';
+    if (specifier.endsWith('/annotations.ts')) return 'const useAnnotationStore = () => ({ mode: false });';
     if (specifier.endsWith('/pagination.ts')) {
       return 'const decodePageImage = (...args) => globalThis.webtoonOpeningTestDecode(...args); const releaseDistantPageUrls = () => {};';
     }
@@ -133,6 +134,7 @@ async function loadWebtoonView() {
     if (specifier.endsWith('/EpubScrollChapter.vue')) return 'const EpubScrollChapter = globalThis.__testEpubScrollChapter;';
     if (specifier.endsWith('/ReaderFooter.vue')) return 'const ReaderFooter = { render: () => null };';
     if (specifier.endsWith('/TtsContextMenu.vue')) return 'const TtsContextMenu = { render: () => null };';
+    if (specifier.endsWith('/ReaderAnnotationOverlay.vue')) return 'const ReaderAnnotationOverlay = { render: () => null };';
     if (specifier.endsWith('/TtsHoverPreviewOverlay.vue')) return 'const TtsHoverPreviewOverlay = { render: () => null };';
     if (specifier.startsWith('../')) return line.replace(specifier, new URL('../src/components/' + specifier, import.meta.url).href);
     return line;
