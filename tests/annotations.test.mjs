@@ -25,7 +25,8 @@ const {
   listBookAnnotations,
   placeVerticalAnnotationNote,
   resolveAnnotationBoxes,
-  saveBookAnnotations
+  saveBookAnnotations,
+  usesInlineCinnabarNote
 } = await import('../src/services/annotations.ts');
 
 function makeBook(html) {
@@ -136,4 +137,22 @@ test('竖排行间批注落在相邻字列中线并采用更小的朱砂字号',
     600
   );
   assert.ok(rightEdge.left + rightEdge.fontSize / 2 < 395, '右侧放不下时退回左侧栏隙');
+});
+
+test('方框涂色与朱砂批注互斥，竖排批注默认仅使用朱砂小字', () => {
+  const base = {
+    id: 'a',
+    bookId: 'b',
+    chapterIndex: 0,
+    quote: '原文',
+    note: '按语',
+    anchor: { chapterIndex: 0, compactText: '原文', compactOffset: 0, prefix: '', suffix: '' },
+    createdAt: 1,
+    updatedAt: 1
+  };
+  assert.equal(usesInlineCinnabarNote({ ...base, style: 'note' }, true), true);
+  assert.equal(usesInlineCinnabarNote({ ...base, style: 'note' }, false), false);
+  assert.equal(usesInlineCinnabarNote({ ...base, style: 'yellow' }, true), false);
+  assert.equal(usesInlineCinnabarNote({ ...base, style: 'underline' }, true), false);
+  assert.equal(usesInlineCinnabarNote({ ...base, style: 'note', note: '   ' }, true), false);
 });

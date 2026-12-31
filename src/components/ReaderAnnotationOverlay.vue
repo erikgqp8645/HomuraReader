@@ -1,23 +1,28 @@
 <template>
-  <div class="reader-annotation-layer" aria-hidden="true">
+  <div class="reader-annotation-layer">
     <i
       v-for="box in boxes"
       :key="`${box.id}-${box.left}-${box.top}`"
+      aria-hidden="true"
       class="reader-annotation-box"
       :class="[`is-${box.style}`, { 'is-active': box.id === annotations.activeId, 'has-note': box.hasNote }]"
       :style="{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }"
     ></i>
-    <span
+    <button
       v-for="note in inlineNotes"
       :key="`inline-${note.id}`"
+      type="button"
       class="reader-annotation-inline-note"
+      :aria-label="`${t('编辑批注')}：${note.text}`"
       :style="{
         left: `${note.left}px`,
         top: `${note.top}px`,
         fontSize: `${note.fontSize}px`,
         maxHeight: `${note.maxHeight}px`
       }"
-    >{{ note.text }}</span>
+      @pointerdown.stop
+      @click.stop.prevent="openInlineEditor(note.id)"
+    >{{ note.text }}</button>
   </div>
 
   <Teleport to="body">
@@ -72,6 +77,29 @@
         </div>
       </section>
     </div>
+
+    <div
+      v-if="inlineEditing"
+      class="reader-annotation-note-backdrop"
+      @pointerdown.self="cancelInlineEdit"
+    >
+      <section class="reader-annotation-note-card" role="dialog" aria-modal="true" :aria-label="t('编辑批注')">
+        <h3>{{ t('编辑批注') }}</h3>
+        <p class="reader-annotation-note-quote">{{ inlineEditing.quote }}</p>
+        <textarea
+          ref="inlineEditInput"
+          v-model="inlineEditDraft"
+          class="reader-annotation-note-input"
+          :maxlength="5000"
+          :placeholder="t('写下你的批注…')"
+          :aria-label="t('批注内容')"
+        ></textarea>
+        <div class="reader-annotation-note-actions">
+          <button type="button" class="md-text-button" @click="cancelInlineEdit">{{ t('取消') }}</button>
+          <button type="button" class="md-filled-button" :disabled="!inlineEditDraft.trim()" @click="saveInlineEdit">{{ t('保存') }}</button>
+        </div>
+      </section>
+    </div>
   </Teleport>
 </template>
 
@@ -82,6 +110,7 @@ import { useReaderStore } from '../stores/reader.ts';
 import {
   placeVerticalAnnotationNote,
   resolveAnnotationBoxes,
+  usesInlineCinnabarNote,
   type AnnotationOverlayBox,
   type AnnotationStyle
 } from '../services/annotations.ts';
@@ -116,6 +145,9 @@ const pending = shallowRef<{ range: Range; rect: DOMRect } | null>(null);
 const noteOpen = ref(false);
 const noteDraft = ref('');
 const noteInput = shallowRef<HTMLTextAreaElement | null>(null);
+const inlineEditingId = ref('');
+const inlineEditDraft = ref('');
+const inlineEditInput = shallowRef<HTMLTextAreaElement | null>(null);
 let observer: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let frame = 0;
@@ -124,6 +156,7 @@ let pendingKey = '';
 let disposed = false;
 
 const pendingQuote = computed(() => pending.value?.range.toString().trim() || '');
+const inlineEditing = computed(() => annotations.current.find(item => item.id === inlineEditingId.value) || null);
 
 const toolbarStyle = computed(() => {
   const rect = pending.value?.rect;
@@ -173,9 +206,11 @@ function refreshBoxes() {
   for (const annotation of annotations.current) {
     if (annotation.bookId !== reader.currentBook?.id) continue;
     const resolved = resolveAnnotationBoxes(annotation, viewport);
-    next.push(...resolved);
+    const cinnabar = usesInlineCinnabarNote(annotation, verticalReading);
+    // 竖排批注二选一：朱砂小字模式不绘制底色方框或虚线，颜色/下划线模式也不叠加朱砂文字。
+    if (!cinnabar) next.push(...resolved);
     const noteText = annotation.note.trim().replace(/\s+/gu, ' ');
-    if (!verticalReading || !noteText || !resolved.length) continue;
+    if (!cinnabar || !resolved.length) continue;
     const placement = placeVerticalAnnotationNote(
       resolved[0],
       baseFontSize,
@@ -270,6 +305,28 @@ function saveNote() {
   clearSelection();
 }
 
+function openInlineEditor(id: string) {
+  const annotation = annotations.current.find(item => item.id === id);
+  if (!annotation) return;
+  inlineEditingId.value = id;
+  inlineEditDraft.value = annotation.note;
+  annotations.activeId = id;
+  void nextTick(() => inlineEditInput.value?.focus());
+}
+
+function cancelInlineEdit() {
+  inlineEditingId.value = '';
+  inlineEditDraft.value = '';
+}
+
+function saveInlineEdit() {
+  const id = inlineEditingId.value;
+  const note = inlineEditDraft.value.trim();
+  if (!id || !note) return;
+  annotations.update(id, { note });
+  cancelInlineEdit();
+}
+
 function onViewportMutation(records: MutationRecord[]) {
   if (records.every(record => record.target instanceof Element && Boolean(record.target.closest('.reader-annotation-layer')))) return;
   scheduleBoxes();
@@ -305,6 +362,8 @@ watch(() => annotations.mode, active => {
     pendingKey = '';
     pending.value = null;
     noteOpen.value = false;
+    inlineEditingId.value = '';
+    inlineEditDraft.value = '';
   }
 });
 
@@ -344,7 +403,7 @@ onBeforeUnmount(() => {
 .reader-annotation-layer {
   position: absolute;
   inset: 0;
-  z-index: 23;
+  z-index: 31;
   overflow: hidden;
   pointer-events: none;
 }
@@ -381,6 +440,9 @@ onBeforeUnmount(() => {
   position: absolute;
   display: block;
   overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #b91c1c;
   font-family: var(--reader-font-family, serif);
   font-weight: 600;
@@ -389,7 +451,19 @@ onBeforeUnmount(() => {
   writing-mode: vertical-rl;
   text-orientation: mixed;
   white-space: nowrap;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.reader-annotation-inline-note:hover {
+  color: #991b1b;
+}
+
+.reader-annotation-inline-note:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+  border-radius: 2px;
 }
 
 :global(html[data-mode="dark"]) .reader-annotation-inline-note {

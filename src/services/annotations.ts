@@ -325,6 +325,11 @@ export function annotationPageHint(annotation: BookAnnotation, pages: ReaderPage
   return annotation.anchor.pageNumberHint ?? 0;
 }
 
+/** 竖排批注只显示朱砂小字，不再叠加底色方框或虚线；颜色高亮则只显示方框/线条。 */
+export function usesInlineCinnabarNote(annotation: BookAnnotation, verticalReading: boolean): boolean {
+  return verticalReading && annotation.style === 'note' && annotation.note.trim().length > 0;
+}
+
 /**
  * 竖排行间批注定位：把朱砂小注放在当前字列与右侧相邻字列之间的中线上；
  * 字列紧贴视口右缘时退回左侧栏隙，避免小注被窗口裁掉。
