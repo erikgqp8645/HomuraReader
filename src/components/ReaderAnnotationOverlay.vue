@@ -343,9 +343,11 @@ onBeforeUnmount(() => {
   padding: 6px 8px;
   border: 1px solid color-mix(in oklab, var(--md-outline-variant) 70%, transparent);
   border-radius: 22px;
-  background: var(--md-surface-container-high);
+  background: var(--md-surface-highest);
   color: var(--md-on-surface);
-  box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--md-shadow-color-soft) 48%, transparent);
+  box-shadow:
+    0 3px 8px -4px color-mix(in oklab, var(--md-shadow-color-soft) 38%, transparent),
+    0 14px 34px -10px color-mix(in oklab, var(--md-shadow-color-soft) 54%, transparent);
   user-select: none;
 }
 
@@ -371,14 +373,15 @@ onBeforeUnmount(() => {
   padding: 0 8px;
   border: 0;
   border-radius: 16px;
-  background: transparent;
+  background: color-mix(in oklab, var(--md-surface) 52%, transparent);
   color: var(--md-on-surface);
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
-:global(.reader-annotation-action:hover) { background: color-mix(in oklab, var(--md-primary-container) 65%, transparent); }
+:global(.reader-annotation-action:hover) { background: color-mix(in oklab, var(--md-primary-container) 72%, var(--md-surface)); }
 :global(.reader-annotation-underline-sample) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 :global(.reader-annotation-note-backdrop) {
   position: fixed;
@@ -393,7 +396,7 @@ onBeforeUnmount(() => {
   width: min(420px, 100%);
   padding: 20px;
   border-radius: 22px;
-  background: var(--md-surface-container-high);
+  background: var(--md-surface-highest);
   color: var(--md-on-surface);
   box-shadow: 0 24px 60px -18px color-mix(in oklab, var(--md-shadow-color-soft) 66%, transparent);
 }
