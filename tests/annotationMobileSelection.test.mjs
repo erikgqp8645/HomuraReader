@@ -28,5 +28,15 @@ test('滚动阅读在批注模式下保留原生长按菜单与系统文本选�
 
 test('移动端触摸结束和系统长按菜单都会重新检查原生选区', () => {
   assert.match(overlay, /addEventListener\('touchend', scheduleSelectionSettled, true\)/);
-  assert.match(overlay, /addEventListener\('contextmenu', scheduleSelectionSettled, true\)/);
+  assert.match(overlay, /addEventListener\('contextmenu', onReaderContextMenu, true\)/);
+});
+
+test('批注模式阻止 Android 原生长按菜单遮住应用批注工具条', () => {
+  const handlerStart = overlay.indexOf('function onReaderContextMenu');
+  const handlerEnd = overlay.indexOf('\nfunction ', handlerStart + 1);
+  const handlerBody = overlay.slice(handlerStart, handlerEnd);
+  assert.match(handlerBody, /annotations\.mode/);
+  assert.match(handlerBody, /event\.composedPath\(\)\.includes\(viewport\)/);
+  assert.match(handlerBody, /event\.preventDefault\(\)/);
+  assert.match(handlerBody, /scheduleSelectionSettled\(\)/);
 });

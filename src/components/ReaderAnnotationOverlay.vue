@@ -314,6 +314,15 @@ function scheduleSelectionSettled() {
   }, 80);
 }
 
+function onReaderContextMenu(event: MouseEvent) {
+  const viewport = props.viewport;
+  if (!annotations.mode || !viewport || !event.composedPath().includes(viewport)) return;
+  // Android 的原生文本菜单会盖在选区上方，正好遮住应用自己的批注工具条。
+  // 批注模式下保留选区并阻止系统菜单，让 HOMURA 工具条直接接管。
+  event.preventDefault();
+  scheduleSelectionSettled();
+}
+
 function apply(style: AnnotationStyle) {
   const range = pending.value?.range;
   if (!range) return;
@@ -410,7 +419,7 @@ onMounted(() => {
   document.addEventListener('selectionchange', scheduleSelection);
   document.addEventListener('pointerup', scheduleSelection, true);
   document.addEventListener('touchend', scheduleSelectionSettled, true);
-  document.addEventListener('contextmenu', scheduleSelectionSettled, true);
+  document.addEventListener('contextmenu', onReaderContextMenu, true);
   document.addEventListener('keyup', scheduleSelection, true);
   const viewport = props.viewport;
   if (viewport) {
@@ -431,7 +440,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', scheduleSelection);
   document.removeEventListener('pointerup', scheduleSelection, true);
   document.removeEventListener('touchend', scheduleSelectionSettled, true);
-  document.removeEventListener('contextmenu', scheduleSelectionSettled, true);
+  document.removeEventListener('contextmenu', onReaderContextMenu, true);
   document.removeEventListener('keyup', scheduleSelection, true);
   if (frame) cancelAnimationFrame(frame);
   if (selectionFrame) cancelAnimationFrame(selectionFrame);
