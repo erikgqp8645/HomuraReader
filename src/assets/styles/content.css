@@ -287,6 +287,8 @@
 
     .reader-page.is-classic .md-reader-prose {
       text-align: start;
+      /* 竖排古籍每列必须占满同一网格；悬挂末标点会让末列看起来少一字或贴出页底。 */
+      hanging-punctuation: none;
     }
 
     .reader-page.is-classic .md-reader-prose .reader-chapter-title {

@@ -48,6 +48,8 @@ const ANNOTATION_STYLES: AnnotationStyle[] = ['yellow', 'green', 'blue', 'pink',
 const MAX_QUOTE_CHARS = 4000;
 const CONTEXT_CHARS = 18;
 let memoryFallback: Record<string, BookAnnotation[]> | null = null;
+const chapterCompactCache = new WeakMap<object, { source: string; compact: string }>();
+const rootCompactCache = new WeakMap<Node, { source: string; compact: string }>();
 
 function readStorageMap(): Record<string, BookAnnotation[]> {
   if (memoryFallback) return { ...memoryFallback };
@@ -138,7 +140,21 @@ function compactFromHtml(html: string, stripGenerated = false): string {
 export function getChapterCompactText(book: Book | null | undefined, chapterIndex: number): string {
   const chapter = book?.chapters?.[chapterIndex];
   if (!chapter) return '';
-  return compactFromHtml(String(chapter.htmlContent || chapter.html || ''));
+  const source = String(chapter.htmlContent || chapter.html || '');
+  const cached = chapterCompactCache.get(chapter);
+  if (cached && cached.source === source) return cached.compact;
+  const compact = compactFromHtml(source);
+  chapterCompactCache.set(chapter, { source, compact });
+  return compact;
+}
+
+function cachedRootCompact(root: HTMLElement): string {
+  const source = root.textContent || '';
+  const cached = rootCompactCache.get(root);
+  if (cached && cached.source === source) return cached.compact;
+  const compact = compactCanonicalText(source);
+  rootCompactCache.set(root, { source, compact });
+  return compact;
 }
 
 export function getPageCompactText(html: string): string {
@@ -244,7 +260,7 @@ export function resolveAnnotationBoxes(
   const viewportRect = viewport.getBoundingClientRect();
   const roots = Array.from(viewport.querySelectorAll<HTMLElement>(`[data-chapter-index="${annotation.chapterIndex}"]`));
   for (const root of roots) {
-    const rootCompact = compactCanonicalText(root.textContent || '');
+    const rootCompact = cachedRootCompact(root);
     let cursor = 0;
     let localOffset = -1;
     let bestScore = -1;

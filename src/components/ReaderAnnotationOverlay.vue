@@ -95,6 +95,7 @@ let observer: MutationObserver | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let frame = 0;
 let selectionFrame = 0;
+let pendingKey = '';
 let disposed = false;
 
 const pendingQuote = computed(() => pending.value?.range.toString().trim() || '');
@@ -152,6 +153,7 @@ function scheduleBoxes() {
 
 function clearSelection() {
   window.getSelection?.()?.removeAllRanges?.();
+  pendingKey = '';
   pending.value = null;
 }
 
@@ -161,25 +163,32 @@ function updatePendingSelection() {
   const viewport = props.viewport;
   const selection = window.getSelection?.();
   if (!viewport || !selection || selection.isCollapsed || !selection.rangeCount) {
+    pendingKey = '';
     pending.value = null;
     return;
   }
   const range = selection.getRangeAt(0);
   if (!range.toString().trim()) {
+    pendingKey = '';
     pending.value = null;
     return;
   }
   const startRoot = closestChapterRoot(range.startContainer);
   const endRoot = closestChapterRoot(range.endContainer);
   if (!startRoot || startRoot !== endRoot || !viewportContainsNode(startRoot)) {
+    pendingKey = '';
     pending.value = null;
     return;
   }
   const rect = range.getBoundingClientRect();
   if (!rect || (!rect.width && !rect.height)) {
+    pendingKey = '';
     pending.value = null;
     return;
   }
+  const nextKey = `${range.startContainer.parentElement?.getAttribute('data-chapter-index') || startRoot.getAttribute('data-chapter-index') || ''}|${range.toString()}|${Math.round(rect.left)}|${Math.round(rect.top)}|${Math.round(rect.width)}|${Math.round(rect.height)}`;
+  if (pending.value && pendingKey === nextKey) return;
+  pendingKey = nextKey;
   pending.value = { range: range.cloneRange(), rect: new DOMRect(rect.x, rect.y, rect.width, rect.height) };
 }
 
@@ -250,6 +259,7 @@ watch(
 
 watch(() => annotations.mode, active => {
   if (!active) {
+    pendingKey = '';
     pending.value = null;
     noteOpen.value = false;
   }

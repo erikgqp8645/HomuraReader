@@ -81,7 +81,11 @@ export const useAnnotationStore = defineStore('annotations', () => {
     const pages = reader.activePages;
     let pageIndex = reader.currentIndex;
     let bestDistance = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < pages.length; index++) {
+    // 批注只会落在当前可见页；仅检查当前跨页附近，避免在数千页长篇中逐页解析整本书。
+    const searchRadius = reader.effectiveDouble ? 2 : 1;
+    const searchStart = Math.max(0, reader.currentIndex - searchRadius);
+    const searchEnd = Math.min(pages.length - 1, reader.currentIndex + searchRadius);
+    for (let index = searchStart; index <= searchEnd; index++) {
       const page = pages[index];
       if (page.chapterIndex !== chapterIndex) continue;
       if (!getPageCompactText(String(page.html || page.htmlContent || '')).includes(rootCompact)) continue;
