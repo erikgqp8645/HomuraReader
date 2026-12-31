@@ -17,6 +17,7 @@ const {
   convertHtmlTextNodes,
   convertChapterForDisplay
 } = await import('../src/services/chineseConversion.ts');
+const { locateSearchPageInChapter } = await import('../src/services/bookSearchNavigation.ts');
 
 test('简繁转换使用词组消歧并支持往返转换', () => {
   const traditional = convertChineseText('汉语软件里面头发', 'traditional');
@@ -53,4 +54,16 @@ test('规范化字形空间等长且支持简繁互查，章节转换缓存感�
   assert.equal(converted.htmlContent, '<p>軟件</p>');
   chapter.htmlContent = '<p>头发</p>';
   assert.equal(convertChapterForDisplay(chapter, 'traditional').htmlContent, '<p>頭髮</p>');
+});
+
+test('繁体显示页面可用简体规范文案定位到正确页与页内偏移', () => {
+  const pages = [
+    { chapterIndex: 0, html: '<p>第一頁介紹漢語軟件。</p>' },
+    { chapterIndex: 0, html: '<p>第二頁討論裡面頭髮與發現。</p>' }
+  ];
+  const target = canonicalizeChineseText('里面头发');
+  const located = locateSearchPageInChapter(pages, 0, target, 10);
+  assert.ok(located);
+  assert.equal(located.pageOffset, 1);
+  assert.equal(located.compactOffset, '第二页讨论里面头发'.length - target.length);
 });

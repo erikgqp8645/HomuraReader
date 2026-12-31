@@ -1,5 +1,6 @@
 import type { ReaderPage } from '../types.ts';
 import { extractChapterTextBlocks } from './ttsText.ts';
+import { canonicalizeChineseText } from './chineseConversion.ts';
 import {
   compactSearchText,
   locateCompactTargetAcrossPages,
@@ -19,7 +20,7 @@ function pageCompactText(page: ReaderPage) {
   const html = String(page.html || page.htmlContent || '');
   if (!html) return '';
   const text = extractChapterTextBlocks(html).map(block => block.text).join('\n');
-  return compactSearchText(normalizeSearchText(text).text);
+  return canonicalizeChineseText(compactSearchText(normalizeSearchText(text).text));
 }
 
 /**
