@@ -203,6 +203,75 @@
     </section>
 
     <section
+      v-if="annotations.supported"
+      v-show="activeTab === 'annotations'"
+      id="reader-toc-panel-annotations"
+      class="md-drawer-tab-panel"
+      role="tabpanel"
+      aria-labelledby="reader-toc-tab-annotations"
+    >
+      <div class="reader-toc-bookmarks reader-annotations-panel">
+        <ul v-if="annotations.current.length" class="reader-bookmark-list" :aria-label="t('批注')">
+          <li v-for="item in annotations.current" :key="item.id" class="reader-toc-card reader-annotation-item" :class="{ 'is-active': annotations.activeId === item.id }">
+            <button type="button" class="reader-bookmark-jump reader-annotation-jump" @click="jumpToAnnotationItem(item)">
+              <span class="reader-bookmark-head">
+                <span class="reader-annotation-style-dot" :class="`is-${item.style}`" aria-hidden="true"></span>
+                <span class="reader-bookmark-chapter-text">{{ annotationChapterTitle(item) }}</span>
+              </span>
+              <span class="reader-annotation-quote">{{ item.quote }}</span>
+              <span v-if="item.note" class="reader-annotation-note-preview">{{ item.note }}</span>
+              <span class="reader-bookmark-foot">
+                <span class="reader-bookmark-meta-text">
+                  <span>{{ annotationStyleLabel(item.style) }}</span>
+                  <span class="reader-bookmark-dot" aria-hidden="true">·</span>
+                  <time>{{ formatBookmarkTime(item.updatedAt, t) }}</time>
+                </span>
+                <MdIcon name="chevron_right" :size="15" class="reader-bookmark-chevron" />
+              </span>
+            </button>
+            <div class="reader-annotation-item-actions">
+              <button type="button" class="reader-annotation-edit" :aria-label="t('编辑批注')" @click.stop="startEditAnnotation(item)">
+                <MdIcon name="edit" :size="15" />
+              </button>
+              <button type="button" class="reader-annotation-remove" :aria-label="t('删除')" @click.stop="annotations.remove(item.id)">
+                <MdIcon name="delete" :size="15" />
+              </button>
+            </div>
+            <div v-if="annotationEditingId === item.id" class="reader-annotation-editor">
+              <div class="reader-annotation-style-row" role="group" :aria-label="t('批注样式')">
+                <button
+                  v-for="option in annotationStyleOptions"
+                  :key="option.value"
+                  type="button"
+                  class="reader-annotation-style-option"
+                  :class="[`is-${option.value}`, { 'is-selected': annotationDraftStyle === option.value }]"
+                  :aria-pressed="annotationDraftStyle === option.value"
+                  @click="annotationDraftStyle = option.value"
+                >{{ option.label }}</button>
+              </div>
+              <textarea
+                v-model="annotationDraftNote"
+                class="reader-annotation-note-input"
+                :maxlength="5000"
+                :placeholder="t('写下你的批注…')"
+                :aria-label="t('批注内容')"
+              ></textarea>
+              <div class="reader-annotation-editor-actions">
+                <button type="button" class="md-text-button" @click="cancelEditAnnotation">{{ t('取消') }}</button>
+                <button type="button" class="md-filled-button" @click="saveAnnotationEdit(item.id)">{{ t('保存') }}</button>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <div v-else class="reader-toc-card reader-bookmark-empty">
+          <M3Shape name="cookie-7" :size="48" icon="edit" :icon-size="22" tone="primary" />
+          <p class="reader-bookmark-empty-title">{{ t('还没有批注') }}</p>
+          <p class="reader-bookmark-empty-hint">{{ t('点击顶栏的批注按钮，进入划词模式后选择文字即可高亮、划线或写批注') }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section
       v-if="reader.currentCollection"
       v-show="activeTab === 'collection'"
       id="reader-toc-panel-collection"
@@ -266,6 +335,8 @@ import {
   type TocVisibleRow
 } from '../services/tocTree.ts';
 import { formatBookmarkTime, type BookBookmark } from '../services/bookmarks.ts';
+import type { AnnotationStyle, BookAnnotation } from '../services/annotations.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import { resolveFontStack } from '../services/readerLayout.ts';
 import type { BookTocEntry, ChmOutlineEntry, EpubOutlineEntry, PdfOutlineEntry, ReaderPage } from '../types.ts';
 import { useI18n } from '../composables/useI18n.ts';
@@ -291,6 +362,7 @@ const MANGA_ROW_OVERSCAN = 4;
 const reader = useReaderStore();
 const theme = useThemeStore();
 const ui = useUiStore();
+const annotations = useAnnotationStore();
 const tocOpen = computed(() => ui.tocOpen);
 const sheet = useTemplateRef<InstanceType<typeof MobileBottomSheet>>('sheet');
 const bookListRef = shallowRef<HTMLElement | null>(null);
@@ -303,14 +375,57 @@ const mangaColumns = ref(5);
 const mangaGridTop = ref(0);
 const mangaFocusIndex = ref(-1);
 const bookmarkQuery = ref('');
+const annotationEditingId = ref('');
+const annotationDraftNote = ref('');
+const annotationDraftStyle = ref<AnnotationStyle>('yellow');
+const annotationStyleOptions: Array<{ value: AnnotationStyle; label: string }> = [
+  { value: 'yellow', label: '黄' },
+  { value: 'green', label: '绿' },
+  { value: 'blue', label: '蓝' },
+  { value: 'pink', label: '粉' },
+  { value: 'underline', label: '下划线' },
+  { value: 'note', label: '批注' }
+];
 const collapsedIds = shallowRef<Set<string>>(new Set());
 let initializedTreeKey = '';
 
 const tabs = computed(() => [
   { value: 'book', label: '目录' },
   { value: 'bookmarks', label: '书签' },
+  ...(annotations.supported ? [{ value: 'annotations', label: '批注' }] : []),
   ...(reader.currentCollection ? [{ value: 'collection', label: '合集' }] : [])
 ]);
+
+function annotationChapterTitle(item: BookAnnotation) {
+  const title = String(reader.currentBook?.chapters?.[item.chapterIndex]?.title || `第 ${item.chapterIndex + 1} 章`);
+  return title;
+}
+
+function annotationStyleLabel(style: AnnotationStyle) {
+  return annotationStyleOptions.find(option => option.value === style)?.label || '高亮';
+}
+
+async function jumpToAnnotationItem(item: BookAnnotation) {
+  await annotations.jumpTo(item);
+  ui.closeToc();
+}
+
+function startEditAnnotation(item: BookAnnotation) {
+  annotationEditingId.value = item.id;
+  annotationDraftNote.value = item.note;
+  annotationDraftStyle.value = item.style;
+  annotations.activeId = item.id;
+}
+
+function cancelEditAnnotation() {
+  annotationEditingId.value = '';
+  annotationDraftNote.value = '';
+}
+
+function saveAnnotationEdit(id: string) {
+  annotations.update(id, { note: annotationDraftNote.value, style: annotationDraftStyle.value });
+  cancelEditAnnotation();
+}
 
 const bookmarks = computed<BookBookmark[]>(() => (
   Array.isArray(reader.currentBookmarks) ? reader.currentBookmarks : []
@@ -1261,4 +1376,102 @@ html[data-surface-material="frosted"] .reader-bookmark-paper.is-paper-settings {
   .reader-bookmark-delete,
   .reader-bookmark-chevron { transition: none; transform: none; }
 }
+
+.reader-annotations-panel { margin-top: 2px; }
+.reader-annotation-item { position: relative; overflow: hidden; }
+.reader-annotation-item.is-active { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--md-primary) 58%, transparent); }
+.reader-annotation-jump { padding-bottom: 11px; }
+.reader-annotation-style-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--md-outline) 36%, transparent);
+}
+.reader-annotation-style-dot.is-yellow { background: #f6d860; }
+.reader-annotation-style-dot.is-green { background: #8ddba4; }
+.reader-annotation-style-dot.is-blue { background: #8fc6f5; }
+.reader-annotation-style-dot.is-pink { background: #f3a6c8; }
+.reader-annotation-style-dot.is-underline { border-bottom: 2px solid var(--md-primary); border-radius: 0; background: transparent; }
+.reader-annotation-style-dot.is-note { border-bottom: 2px dotted #d97706; border-radius: 0; background: transparent; }
+.reader-annotation-quote {
+  display: block;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--md-primary-container) 26%, var(--md-surface-low));
+  color: var(--md-on-surface);
+  font-size: 12.5px;
+  line-height: 1.62;
+  text-align: start;
+  white-space: pre-wrap;
+}
+.reader-annotation-note-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: start;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.reader-annotation-item-actions {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+}
+.reader-annotation-edit,
+.reader-annotation-remove {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--md-surface) 78%, transparent);
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.reader-annotation-remove:hover { color: var(--md-error); }
+.reader-annotation-editor {
+  display: grid;
+  gap: 9px;
+  padding: 0 12px 12px;
+}
+.reader-annotation-style-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.reader-annotation-style-option {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.reader-annotation-style-option.is-selected {
+  border-color: var(--md-primary);
+  background: color-mix(in oklab, var(--md-primary-container) 68%, transparent);
+  color: var(--md-on-surface);
+}
+.reader-annotation-note-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  outline: none;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.reader-annotation-note-input:focus { border-color: var(--md-primary); }
+.reader-annotation-editor-actions { display: flex; justify-content: flex-end; gap: 6px; }
 </style>

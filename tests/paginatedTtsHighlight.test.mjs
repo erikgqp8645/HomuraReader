@@ -52,6 +52,7 @@ for (const [name, store] of [['Reader', 'reader'], ['Theme', 'theme'], ['Ui', 'u
     `const use${name}Store = () => globalThis.__ttsHighlightTest.${store};`
   );
 }
+compiled = compiled.replace(/import \{ useAnnotationStore \} from [^;]+;/, 'const useAnnotationStore = () => ({ mode: false });');
 compiled = compiled.replace(
   /import \{ useViewport \} from [^;]+;/,
   'const useViewport = () => ({ isCompact: computed(() => false) });'
@@ -65,6 +66,7 @@ compiled = compiled.replace(
 );
 compiled = compiled.replace("import ReaderFooter from './ReaderFooter.vue';", 'const ReaderFooter = { render: () => null };');
 compiled = compiled.replace("import TtsContextMenu from './TtsContextMenu.vue';", 'const TtsContextMenu = { render: () => null };');
+compiled = compiled.replace("import ReaderAnnotationOverlay from './ReaderAnnotationOverlay.vue';", 'const ReaderAnnotationOverlay = { render: () => null };');
 compiled = compiled.replace(
   "import TtsHoverPreviewOverlay from './TtsHoverPreviewOverlay.vue';",
   `const TtsHoverPreviewOverlay = {

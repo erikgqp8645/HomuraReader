@@ -4,6 +4,7 @@
   <div
     ref="gestureEl"
     class="reader-gesture-layer absolute inset-0 z-30 select-none"
+    :class="{ 'is-annotating': annotations.mode }"
     @click.stop.prevent="onClick"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -16,7 +17,7 @@
   ></div>
 
   <!-- Hardware-Accelerated Double-Buffer Stage -->
-  <div ref="pageStage" data-reader-stage @click="onContentLink" class="relative w-full h-full overflow-hidden select-none">
+  <div ref="pageStage" data-reader-stage @click="onContentLink" class="relative w-full h-full overflow-hidden select-none" :class="{ 'stage-is-annotating': annotations.mode }">
     <div
       v-for="slot in [0, 1]"
       :key="slot"
@@ -72,6 +73,8 @@
       :vertical="isVerticalNovel"
       :immediate="ttsActiveHighlight.immediate"
     />
+
+    <ReaderAnnotationOverlay :viewport="pageStage" />
 
     <TtsHoverPreviewOverlay
       v-if="!isManga"
@@ -141,6 +144,8 @@ import NovelCard from './NovelCard.vue';
 import ReaderFooter from './ReaderFooter.vue';
 import TtsContextMenu from './TtsContextMenu.vue';
 import TtsHoverPreviewOverlay from './TtsHoverPreviewOverlay.vue';
+import ReaderAnnotationOverlay from './ReaderAnnotationOverlay.vue';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import type { Book, ReaderPage } from '../types.ts';
 
 interface SlotVM {
@@ -164,6 +169,7 @@ const reader = useReaderStore();
 const theme = useThemeStore();
 const tts = useTtsStore();
 const ui = useUiStore();
+const annotations = useAnnotationStore();
 
 const ttsMenu = shallowRef<{ open: boolean; x: number; y: number; chapterIndex: number; textPrefix: string }>({
   open: false,
@@ -2098,6 +2104,7 @@ function openContentLink(link: HTMLAnchorElement, point?: { x: number; y: number
 }
 
 function onContentLink(event: MouseEvent) {
+  if (annotations.mode) return;
   const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
   const link = (path.find((node): node is HTMLAnchorElement => node instanceof Element && node.matches('a[href]'))
     || (event.target as Element)?.closest<HTMLAnchorElement>('a[href]')) ?? null;

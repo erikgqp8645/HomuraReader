@@ -1,0 +1,429 @@
+<template>
+  <div class="reader-annotation-layer" aria-hidden="true">
+    <i
+      v-for="box in boxes"
+      :key="`${box.id}-${box.left}-${box.top}`"
+      class="reader-annotation-box"
+      :class="[`is-${box.style}`, { 'is-active': box.id === annotations.activeId, 'has-note': box.hasNote }]"
+      :style="{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }"
+    ></i>
+  </div>
+
+  <Teleport to="body">
+    <div
+      v-if="annotations.mode && pending && !noteOpen"
+      class="reader-annotation-toolbar"
+      :style="toolbarStyle"
+      role="toolbar"
+      :aria-label="t('批注工具')"
+      @pointerdown.prevent
+      @contextmenu.prevent
+    >
+      <button
+        v-for="color in HIGHLIGHT_COLORS"
+        :key="color.value"
+        type="button"
+        class="reader-annotation-swatch"
+        :class="`is-${color.value}`"
+        :aria-label="t(color.label)"
+        @click="apply(color.value)"
+      ></button>
+      <span class="reader-annotation-divider" aria-hidden="true"></span>
+      <button type="button" class="reader-annotation-action" :aria-label="t('下划线')" @click="apply('underline')">
+        <span class="reader-annotation-underline-sample">U</span>
+        <span>{{ t('下划线') }}</span>
+      </button>
+      <button type="button" class="reader-annotation-action" :aria-label="t('写批注')" @click="openNoteEditor">
+        <MdIcon name="edit" :size="16" />
+        <span>{{ t('批注') }}</span>
+      </button>
+    </div>
+
+    <div
+      v-if="noteOpen"
+      class="reader-annotation-note-backdrop"
+      @pointerdown.self="cancelNote"
+    >
+      <section class="reader-annotation-note-card" role="dialog" aria-modal="true" :aria-label="t('写批注')">
+        <h3>{{ t('写批注') }}</h3>
+        <p v-if="pendingQuote" class="reader-annotation-note-quote">{{ pendingQuote }}</p>
+        <textarea
+          ref="noteInput"
+          v-model="noteDraft"
+          class="reader-annotation-note-input"
+          :maxlength="5000"
+          :placeholder="t('写下你的批注…')"
+          :aria-label="t('批注内容')"
+        ></textarea>
+        <div class="reader-annotation-note-actions">
+          <button type="button" class="md-text-button" @click="cancelNote">{{ t('取消') }}</button>
+          <button type="button" class="md-filled-button" :disabled="!noteDraft.trim()" @click="saveNote">{{ t('保存批注') }}</button>
+        </div>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
+import { useAnnotationStore } from '../stores/annotations.ts';
+import { useReaderStore } from '../stores/reader.ts';
+import { resolveAnnotationBoxes, type AnnotationOverlayBox, type AnnotationStyle } from '../services/annotations.ts';
+import { useI18n } from '../composables/useI18n.ts';
+import MdIcon from './MdIcon.vue';
+
+const props = defineProps({
+  viewport: { type: Object as PropType<HTMLElement | null>, default: null }
+});
+
+const HIGHLIGHT_COLORS: Array<{ value: AnnotationStyle; label: string }> = [
+  { value: 'yellow', label: '黄色高亮' },
+  { value: 'green', label: '绿色高亮' },
+  { value: 'blue', label: '蓝色高亮' },
+  { value: 'pink', label: '粉色高亮' }
+];
+
+const { t } = useI18n();
+const annotations = useAnnotationStore();
+const reader = useReaderStore();
+const boxes = shallowRef<AnnotationOverlayBox[]>([]);
+const pending = shallowRef<{ range: Range; rect: DOMRect } | null>(null);
+const noteOpen = ref(false);
+const noteDraft = ref('');
+const noteInput = shallowRef<HTMLTextAreaElement | null>(null);
+let observer: MutationObserver | null = null;
+let resizeObserver: ResizeObserver | null = null;
+let frame = 0;
+let selectionFrame = 0;
+let pendingKey = '';
+let disposed = false;
+
+const pendingQuote = computed(() => pending.value?.range.toString().trim() || '');
+
+const toolbarStyle = computed(() => {
+  const rect = pending.value?.rect;
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 768 : window.innerHeight;
+  if (!rect) return {};
+  const width = Math.min(330, Math.max(240, vw - 16));
+  const left = Math.max(8, Math.min(vw - width - 8, rect.left + rect.width / 2 - width / 2));
+  const preferTop = rect.top > 72;
+  const top = preferTop ? rect.top - 52 : Math.min(vh - 60, rect.bottom + 10);
+  return { left: `${left}px`, top: `${Math.max(8, top)}px` };
+});
+
+function closestChapterRoot(node: Node): HTMLElement | null {
+  const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+  if (!element) return null;
+  const direct = element.closest<HTMLElement>('[data-chapter-index]');
+  if (direct) return direct;
+  const root = element.getRootNode();
+  return root && 'host' in root && root.host instanceof Element
+    ? root.host.closest<HTMLElement>('[data-chapter-index]')
+    : null;
+}
+
+function viewportContainsNode(root: HTMLElement) {
+  const viewport = props.viewport;
+  if (!viewport) return false;
+  if (viewport.contains(root)) return true;
+  const nodeRoot = root.getRootNode();
+  return Boolean(nodeRoot && 'host' in nodeRoot && nodeRoot.host instanceof Element && viewport.contains(nodeRoot.host));
+}
+
+function refreshBoxes() {
+  frame = 0;
+  const viewport = props.viewport;
+  if (disposed || !viewport || !annotations.supported) {
+    boxes.value = [];
+    return;
+  }
+  const next: AnnotationOverlayBox[] = [];
+  for (const annotation of annotations.current) {
+    if (annotation.bookId !== reader.currentBook?.id) continue;
+    next.push(...resolveAnnotationBoxes(annotation, viewport));
+  }
+  boxes.value = next;
+}
+
+function scheduleBoxes() {
+  if (frame) return;
+  frame = requestAnimationFrame(refreshBoxes);
+}
+
+function clearSelection() {
+  window.getSelection?.()?.removeAllRanges?.();
+  pendingKey = '';
+  pending.value = null;
+}
+
+function updatePendingSelection() {
+  selectionFrame = 0;
+  if (!annotations.mode || noteOpen.value) return;
+  const viewport = props.viewport;
+  const selection = window.getSelection?.();
+  if (!viewport || !selection || selection.isCollapsed || !selection.rangeCount) {
+    pendingKey = '';
+    pending.value = null;
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  if (!range.toString().trim()) {
+    pendingKey = '';
+    pending.value = null;
+    return;
+  }
+  const startRoot = closestChapterRoot(range.startContainer);
+  const endRoot = closestChapterRoot(range.endContainer);
+  if (!startRoot || startRoot !== endRoot || !viewportContainsNode(startRoot)) {
+    pendingKey = '';
+    pending.value = null;
+    return;
+  }
+  const rect = range.getBoundingClientRect();
+  if (!rect || (!rect.width && !rect.height)) {
+    pendingKey = '';
+    pending.value = null;
+    return;
+  }
+  const nextKey = `${startRoot.getAttribute('data-chapter-index') || ''}|${range.toString()}|${Math.round(rect.left)}|${Math.round(rect.top)}|${Math.round(rect.width)}|${Math.round(rect.height)}`;
+  if (pending.value && pendingKey === nextKey) return;
+  pendingKey = nextKey;
+  pending.value = { range: range.cloneRange(), rect: new DOMRect(rect.x, rect.y, rect.width, rect.height) };
+}
+
+function scheduleSelection() {
+  if (selectionFrame || disposed) return;
+  selectionFrame = requestAnimationFrame(updatePendingSelection);
+}
+
+function apply(style: AnnotationStyle) {
+  const range = pending.value?.range;
+  if (!range) return;
+  annotations.addFromRange(range, style);
+  clearSelection();
+}
+
+function openNoteEditor() {
+  if (!pending.value) return;
+  noteDraft.value = '';
+  noteOpen.value = true;
+  void nextTick(() => noteInput.value?.focus());
+}
+
+function cancelNote() {
+  noteOpen.value = false;
+  noteDraft.value = '';
+  clearSelection();
+}
+
+function saveNote() {
+  const range = pending.value?.range;
+  const note = noteDraft.value.trim();
+  if (!range || !note) return;
+  annotations.addFromRange(range, 'note', note);
+  noteOpen.value = false;
+  noteDraft.value = '';
+  clearSelection();
+}
+
+function onViewportMutation(records: MutationRecord[]) {
+  if (records.every(record => record.target instanceof Element && Boolean(record.target.closest('.reader-annotation-layer')))) return;
+  scheduleBoxes();
+}
+
+watch(
+  () => [
+    annotations.current,
+    annotations.revision,
+    annotations.activeId,
+    reader.currentBook?.id,
+    reader.currentIndex,
+    reader.activeBufferSlot,
+    reader.layoutConfig.fontSize,
+    reader.layoutConfig.lineHeight,
+    reader.layoutConfig.fontFamily,
+    reader.layoutConfig.pageMargin,
+    reader.layoutConfig.pageMarginLeft,
+    reader.layoutConfig.pageMarginRight,
+    props.viewport
+  ],
+  () => {
+    scheduleBoxes();
+    scheduleSelection();
+  },
+  { flush: 'post' }
+);
+
+watch(() => annotations.mode, active => {
+  if (!active) {
+    pendingKey = '';
+    pending.value = null;
+    noteOpen.value = false;
+  }
+});
+
+onMounted(() => {
+  document.addEventListener('selectionchange', scheduleSelection);
+  document.addEventListener('pointerup', scheduleSelection, true);
+  document.addEventListener('keyup', scheduleSelection, true);
+  const viewport = props.viewport;
+  if (viewport) {
+    observer = new MutationObserver(onViewportMutation);
+    observer.observe(viewport, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'] });
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleBoxes);
+      resizeObserver.observe(viewport);
+    }
+    viewport.addEventListener('scroll', scheduleBoxes, true);
+    viewport.addEventListener('load', scheduleBoxes, true);
+  }
+  scheduleBoxes();
+});
+
+onBeforeUnmount(() => {
+  disposed = true;
+  document.removeEventListener('selectionchange', scheduleSelection);
+  document.removeEventListener('pointerup', scheduleSelection, true);
+  document.removeEventListener('keyup', scheduleSelection, true);
+  if (frame) cancelAnimationFrame(frame);
+  if (selectionFrame) cancelAnimationFrame(selectionFrame);
+  observer?.disconnect();
+  resizeObserver?.disconnect();
+  props.viewport?.removeEventListener('scroll', scheduleBoxes, true);
+  props.viewport?.removeEventListener('load', scheduleBoxes, true);
+});
+</script>
+
+<style scoped>
+.reader-annotation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-annotation-box {
+  position: absolute;
+  display: block;
+  border-radius: 3px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.reader-annotation-box.is-yellow { background: rgb(250 204 21 / 36%); }
+.reader-annotation-box.is-green { background: rgb(74 222 128 / 32%); }
+.reader-annotation-box.is-blue { background: rgb(96 165 250 / 32%); }
+.reader-annotation-box.is-pink { background: rgb(244 114 182 / 32%); }
+.reader-annotation-box.is-underline {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid color-mix(in oklab, var(--md-primary) 78%, transparent);
+  border-radius: 0;
+}
+.reader-annotation-box.is-note {
+  background: color-mix(in oklab, #d97706 16%, transparent);
+  border-bottom: 2px dotted color-mix(in oklab, #d97706 80%, var(--md-on-surface));
+  border-radius: 0 0 3px 3px;
+}
+.reader-annotation-box.is-active {
+  outline: 2px solid color-mix(in oklab, var(--md-primary) 82%, transparent);
+  outline-offset: 1px;
+}
+
+:global(.reader-annotation-toolbar) {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(330px, calc(100vw - 16px));
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in oklab, var(--md-outline-variant) 70%, transparent);
+  border-radius: 22px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--md-shadow-color-soft) 48%, transparent);
+  user-select: none;
+}
+
+:global(.reader-annotation-swatch) {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--md-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--md-outline) 45%, transparent);
+  cursor: pointer;
+}
+:global(.reader-annotation-swatch.is-yellow) { background: #f6d860; }
+:global(.reader-annotation-swatch.is-green) { background: #8ddba4; }
+:global(.reader-annotation-swatch.is-blue) { background: #8fc6f5; }
+:global(.reader-annotation-swatch.is-pink) { background: #f3a6c8; }
+:global(.reader-annotation-divider) { width: 1px; height: 22px; margin: 0 2px; background: var(--md-outline-variant); }
+:global(.reader-annotation-action) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:global(.reader-annotation-action:hover) { background: color-mix(in oklab, var(--md-primary-container) 65%, transparent); }
+:global(.reader-annotation-underline-sample) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+:global(.reader-annotation-note-backdrop) {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(0 0 0 / 32%);
+}
+:global(.reader-annotation-note-card) {
+  width: min(420px, 100%);
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  box-shadow: 0 24px 60px -18px color-mix(in oklab, var(--md-shadow-color-soft) 66%, transparent);
+}
+:global(.reader-annotation-note-card h3) { margin: 0 0 10px; font-size: 17px; }
+:global(.reader-annotation-note-quote) {
+  max-height: 82px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  overflow: auto;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--md-primary-container) 32%, transparent);
+  color: var(--md-on-surface-variant);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+:global(.reader-annotation-note-input) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 132px;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 14px;
+  outline: none;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}
+:global(.reader-annotation-note-input:focus) { border-color: var(--md-primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--md-primary) 18%, transparent); }
+:global(.reader-annotation-note-actions) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+</style>

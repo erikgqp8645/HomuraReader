@@ -92,6 +92,7 @@
       <div class="shrink-0" style="height: calc(4.5rem + env(safe-area-inset-bottom));" aria-hidden="true"></div>
     </div>
 
+    <ReaderAnnotationOverlay v-if="!isManga" :viewport="scrollRoot" />
     <ReaderFooter />
     <TtsContextMenu
       :open="ttsMenu.open"
@@ -115,6 +116,8 @@ import { useReaderStore } from '../stores/reader.ts';
 import { useThemeStore } from '../stores/theme.ts';
 import { useTtsStore } from '../stores/tts.ts';
 import { useUiStore } from '../stores/ui.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
+import ReaderAnnotationOverlay from './ReaderAnnotationOverlay.vue';
 import { applyTtsHighlight, clearTtsHighlights, collectActiveTtsHighlightRects, isPointInHoverRects, resolveSegmentRectsAtPoint, resolveSegmentTextAtPoint, resolveSegmentTextFromNode, type TtsHoverRect } from '../services/ttsHighlight.ts';
 import { decodePageImage, releaseDistantPageUrls, type MangaPageItem } from '../services/pagination.ts';
 import { shouldUseEpubShadow, resolveEpubUserOptions } from '../services/epubColumns.ts';
@@ -153,6 +156,7 @@ const reader = useReaderStore();
 const theme = useThemeStore();
 const tts = useTtsStore();
 const ui = useUiStore();
+const annotations = useAnnotationStore();
 
 const ttsMenu = shallowRef<{ open: boolean; x: number; y: number; chapterIndex: number; textPrefix: string }>({
   open: false,
@@ -529,6 +533,7 @@ function findAnchorFromEvent(event: MouseEvent): HTMLAnchorElement | null {
 }
 
 function onContentLink(event: MouseEvent) {
+  if (annotations.mode) return;
   const link = findAnchorFromEvent(event);
   if (!link) return;
   event.preventDefault();

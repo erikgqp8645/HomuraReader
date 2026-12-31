@@ -45,6 +45,18 @@
             <MdIcon name="search" />
           </MdIconButton>
         </MdTooltip>
+        <MdTooltip v-if="annotations.supported" :label="annotations.mode ? t('退出批注模式') : t('批注模式')">
+          <MdIconButton
+            type="button"
+            class="md-icon-button"
+            :class="{ 'is-active': annotations.mode }"
+            :aria-label="annotations.mode ? t('退出批注模式') : t('批注模式')"
+            :aria-pressed="annotations.mode"
+            @click="annotations.toggleMode()"
+          >
+            <MdIcon name="edit" />
+          </MdIconButton>
+        </MdTooltip>
       </div>
     </div>
 
@@ -141,6 +153,7 @@ import { useSettingsStore } from '../stores/settings.ts';
 import { useTtsStore } from '../stores/tts.ts';
 import { useUiStore } from '../stores/ui.ts';
 import { useBookSearchStore } from '../stores/bookSearch.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import MdIcon from './MdIcon.vue';
 import MdIconButton from './MdIconButton.vue';
 import MdTooltip from './MdTooltip.vue';
@@ -153,6 +166,7 @@ const settings = useSettingsStore();
 const tts = useTtsStore();
 const ui = useUiStore();
 const search = useBookSearchStore();
+const annotations = useAnnotationStore();
 const emit = defineEmits<{
   back: [];
   'open-detail': [trigger: HTMLElement | null];
