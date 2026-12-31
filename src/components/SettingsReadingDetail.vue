@@ -91,6 +91,12 @@
             :options="lineHeightOptions"
             @update:model-value="value => settings.setReaderDefault('lineHeight', String(value))"
           />
+          <SettingsSelectRow
+            :label="t('批注样式')"
+            :model-value="settings.annotationDecoration"
+            :options="annotationDecorationOptions"
+            @update:model-value="value => settings.setAnnotationDecoration(value)"
+          />
         </div>
       </div>
       <section class="settings-margin-card" aria-labelledby="settings-margin-heading">
@@ -256,6 +262,11 @@ const spreadOptions = [
   { value: 2, label: '双页', icon: 'auto_stories' }
 ];
 const lineHeightOptions = READER_LINE_HEIGHT_OPTIONS.map(option => ({ value: option.value, label: option.label }));
+const annotationDecorationOptions = computed(() => [
+  { value: 'line', label: t('竖线') },
+  { value: 'box', label: t('方框') },
+  { value: 'none', label: t('无') }
+]);
 const defaultMarginMetrics = computed(() => resolveReaderMetrics({
   width: viewportWidth.value,
   height: typeof window !== 'undefined' ? window.innerHeight : 800,

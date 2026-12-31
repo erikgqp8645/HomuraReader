@@ -32,12 +32,15 @@ const LEGACY_DEBUG_AUTO_UPDATE_CHECK_KEY = 'homura_debug_auto_update_check';
 const IMPORT_COLLECTION_PROMPT_KEY = 'homura_import_collection_prompt';
 const IMPORT_IN_PLACE_KEY = 'homura_import_in_place';
 const VOLUME_KEYS_TURN_PAGE_KEY = 'homura_volume_keys_turn_page';
+const ANNOTATION_DECORATION_KEY = 'homura_annotation_decoration';
 const RUNTIME_LOG_LEVEL_KEY = 'homura_runtime_log_level';
 const RUNTIME_LOG_CAPTURE_KEY = 'homura_runtime_log_capture';
 const DIRECTIONS = ['ltr', 'rtl', 'vertical'];
 const WEBTOON_FITS = ['screen', 'medium', 'wide'];
 const LINE_HEIGHTS = ['tight', 'normal', 'loose'];
 const PAGE_MARGINS = ['narrow', 'normal', 'wide'];
+const ANNOTATION_DECORATIONS = ['line', 'box', 'none'] as const;
+export type AnnotationDecoration = typeof ANNOTATION_DECORATIONS[number];
 const DEFAULT_RUNTIME_LOG_LEVEL: RuntimeLogLevel = 'error';
 
 export const DEFAULT_READER_SETTINGS = Object.freeze({
@@ -187,6 +190,17 @@ function readVolumeKeysTurnPage() {
   }
 }
 
+function readAnnotationDecoration(): AnnotationDecoration {
+  try {
+    const value = localStorage.getItem(ANNOTATION_DECORATION_KEY);
+    return ANNOTATION_DECORATIONS.includes(value as AnnotationDecoration)
+      ? value as AnnotationDecoration
+      : 'line';
+  } catch {
+    return 'line';
+  }
+}
+
 function readRuntimeLogLevel(): RuntimeLogLevel {
   try {
     const value = localStorage.getItem(RUNTIME_LOG_LEVEL_KEY);
@@ -252,6 +266,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const importInPlace = ref(readImportInPlace());
   // 默认关闭：不主动劫持 Android 硬件音量键，用户手动打开后才交给阅读器翻页
   const volumeKeysTurnPage = ref(readVolumeKeysTurnPage());
+  // 批注标记：默认竖线，也可切换方框或隐藏标记；已有批注即时生效。
+  const annotationDecoration = ref<AnnotationDecoration>(readAnnotationDecoration());
   const runtimeLogLevel = ref<RuntimeLogLevel>(readRuntimeLogLevel());
   const runtimeLogCapture = ref(readRuntimeLogCapture());
   const smartStorageEnabled = ref(initialSmartStorageConfig.enabled);
@@ -302,6 +318,7 @@ export const useSettingsStore = defineStore('settings', () => {
     Object.assign(readerDefaults, DEFAULT_READER_SETTINGS);
     theme.setTransitionStyle('slide');
     setVolumeKeysTurnPage(false);
+    setAnnotationDecoration('line');
     persistReaderDefaults();
   }
 
@@ -372,6 +389,16 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
+  function setAnnotationDecoration(value: unknown) {
+    if (!ANNOTATION_DECORATIONS.includes(value as AnnotationDecoration)) return;
+    annotationDecoration.value = value as AnnotationDecoration;
+    try {
+      localStorage.setItem(ANNOTATION_DECORATION_KEY, annotationDecoration.value);
+    } catch (err) {
+      console.warn('[HOMURA] 批注样式设置保存失败', err);
+    }
+  }
+
   function setRuntimeLogLevel(value: unknown) {
     if (!RUNTIME_LOG_LEVELS.includes(value as RuntimeLogLevel)) return;
     runtimeLogLevel.value = value as RuntimeLogLevel;
@@ -436,6 +463,7 @@ export const useSettingsStore = defineStore('settings', () => {
     importCollectionPrompt,
     importInPlace,
     volumeKeysTurnPage,
+    annotationDecoration,
     runtimeLogLevel,
     runtimeLogCapture,
     smartStorageEnabled,
@@ -453,6 +481,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setImportCollectionPrompt,
     setImportInPlace,
     setVolumeKeysTurnPage,
+    setAnnotationDecoration,
     setRuntimeLogLevel,
     setRuntimeLogCapture,
     setSmartStorageEnabled,

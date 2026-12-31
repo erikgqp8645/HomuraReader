@@ -110,6 +110,13 @@
             </span>
           </button>
           <SettingsSelectRow :label="t('行距')" :model-value="config.lineHeight" :options="lineHeightOptions" @update:model-value="value => reader.setLineHeight(String(value))" />
+          <SettingsSelectRow
+            v-if="annotations.supported"
+            :label="t('批注样式')"
+            :model-value="settings.annotationDecoration"
+            :options="annotationDecorationOptions"
+            @update:model-value="value => settings.setAnnotationDecoration(value)"
+          />
         </section>
 
         <section class="reader-settings-card reader-settings-margins" aria-labelledby="reader-margin-label">
@@ -266,6 +273,7 @@ import {
 } from '../services/readerLayout.ts';
 import { isAndroid } from '../services/platform.ts';
 import { useSettingsStore } from '../stores/settings.ts';
+import { useAnnotationStore } from '../stores/annotations.ts';
 import { TRANSITION_OPTIONS } from '../stores/theme.ts';
 import { useUiStore } from '../stores/ui.ts';
 import { useViewport } from '../composables/useViewport.ts';
@@ -296,11 +304,17 @@ type FontTab = 'cjk' | 'latin';
 const { t } = useI18n();
 
 const reader = useReaderStore();
+const annotations = useAnnotationStore();
 const ui = useUiStore();
 const settings = useSettingsStore();
 const { width: viewportWidth, isPhone, isCompact } = useViewport();
 const config = reader.layoutConfig;
 const lineHeightOptions = READER_LINE_HEIGHT_OPTIONS.map(option => ({ value: option.value, label: option.label }));
+const annotationDecorationOptions = computed(() => [
+  { value: 'line', label: t('竖线') },
+  { value: 'box', label: t('方框') },
+  { value: 'none', label: t('无') }
+]);
 const effectiveMargins = computed(() => {
   const stage = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[data-reader-stage]') : null;
   return resolveReaderMetrics({

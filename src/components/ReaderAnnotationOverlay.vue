@@ -1,11 +1,20 @@
 <template>
   <div class="reader-annotation-layer">
     <i
-      v-for="box in boxes"
-      :key="`${box.id}-${box.left}-${box.top}`"
+      v-for="(box, index) in boxes"
+      :key="`${box.id}-${index}`"
       aria-hidden="true"
       class="reader-annotation-box"
-      :class="[`is-${box.style}`, { 'is-active': box.id === annotations.activeId, 'has-note': box.hasNote }]"
+      :class="[
+        `is-${box.style}`,
+        {
+          'is-active': box.id === annotations.activeId,
+          'has-note': box.hasNote,
+          'is-note-line': box.style === 'note' && settings.annotationDecoration === 'line',
+          'is-note-box': box.style === 'note' && settings.annotationDecoration === 'box',
+          'is-note-none': box.style === 'note' && settings.annotationDecoration === 'none'
+        }
+      ]"
       :style="{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }"
     ></i>
     <button
@@ -107,6 +116,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
 import { useAnnotationStore } from '../stores/annotations.ts';
 import { useReaderStore } from '../stores/reader.ts';
+import { useSettingsStore } from '../stores/settings.ts';
 import {
   placeVerticalAnnotationNote,
   resolveAnnotationBoxes,
@@ -132,6 +142,7 @@ const HIGHLIGHT_COLORS: Array<{ value: AnnotationStyle; label: string }> = [
 const { t } = useI18n();
 const annotations = useAnnotationStore();
 const reader = useReaderStore();
+const settings = useSettingsStore();
 const boxes = shallowRef<AnnotationOverlayBox[]>([]);
 const inlineNotes = shallowRef<Array<{
   id: string;
@@ -154,6 +165,9 @@ let frame = 0;
 let selectionFrame = 0;
 let selectionSettleTimer = 0;
 let selectionLateTimer = 0;
+let pageTurnRecheckTimer = 0;
+let pageTurnSettleTimer = 0;
+let pageTurnWasBusy = false;
 let pendingKey = '';
 let disposed = false;
 
@@ -194,6 +208,46 @@ function viewportContainsNode(root: HTMLElement) {
   return Boolean(nodeRoot && 'host' in nodeRoot && nodeRoot.host instanceof Element && viewport.contains(nodeRoot.host));
 }
 
+function sameAnnotationBoxes(left: AnnotationOverlayBox[], right: AnnotationOverlayBox[]) {
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const next = right[index];
+    return item.id === next.id
+      && item.style === next.style
+      && item.hasNote === next.hasNote
+      && Math.abs(item.left - next.left) < 0.25
+      && Math.abs(item.top - next.top) < 0.25
+      && Math.abs(item.width - next.width) < 0.25
+      && Math.abs(item.height - next.height) < 0.25;
+  });
+}
+
+function sameInlineNotes(left: typeof inlineNotes.value, right: typeof inlineNotes.value) {
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const next = right[index];
+    return item.id === next.id
+      && item.text === next.text
+      && Math.abs(item.left - next.left) < 0.25
+      && Math.abs(item.top - next.top) < 0.25
+      && item.fontSize === next.fontSize
+      && item.maxHeight === next.maxHeight;
+  });
+}
+
+function schedulePageTurnSettledRefresh(delay = 160) {
+  if (disposed) return;
+  if (pageTurnSettleTimer) window.clearTimeout(pageTurnSettleTimer);
+  pageTurnSettleTimer = window.setTimeout(() => {
+    pageTurnSettleTimer = 0;
+    if (reader.isPageTurnBusy?.() === true) {
+      schedulePageTurnSettledRefresh(120);
+      return;
+    }
+    scheduleBoxes();
+  }, delay);
+}
+
 function refreshBoxes() {
   frame = 0;
   const viewport = props.viewport;
@@ -201,6 +255,30 @@ function refreshBoxes() {
     boxes.value = [];
     inlineNotes.value = [];
     return;
+  }
+  if (reader.isPageTurnBusy?.() === true) {
+    pageTurnWasBusy = true;
+    // 双缓冲翻页期间两个页面同时参与布局，批注层跟随任一槽位都会短暂闪出。
+    // 隐藏批注并在转场结束后重新定位，避免批注在翻页动画中忽隐忽现。
+    if (boxes.value.length) boxes.value = [];
+    if (inlineNotes.value.length) inlineNotes.value = [];
+    if (!pageTurnRecheckTimer) {
+      pageTurnRecheckTimer = window.setTimeout(() => {
+        pageTurnRecheckTimer = 0;
+        scheduleBoxes();
+      }, 60);
+    }
+    return;
+  }
+  if (pageTurnRecheckTimer) {
+    window.clearTimeout(pageTurnRecheckTimer);
+    pageTurnRecheckTimer = 0;
+  }
+  if (pageTurnWasBusy) {
+    pageTurnWasBusy = false;
+    // 有些 WebView 会在翻页动画最后一帧晚一点才提交新页的布局；
+    // 在转场结束后再补一次定位，避免批注层留在空白状态。
+    schedulePageTurnSettledRefresh(160);
   }
   const next: AnnotationOverlayBox[] = [];
   const nextNotes: typeof inlineNotes.value = [];
@@ -212,8 +290,8 @@ function refreshBoxes() {
     if (annotation.bookId !== reader.currentBook?.id) continue;
     const resolved = resolveAnnotationBoxes(annotation, viewport);
     const cinnabar = usesInlineCinnabarNote(annotation, verticalReading);
-    // 竖排批注二选一：朱砂小字模式不绘制底色方框或虚线，颜色/下划线模式也不叠加朱砂文字。
-    if (!cinnabar) next.push(...resolved);
+    const hideNoteMarker = annotation.style === 'note' && settings.annotationDecoration === 'none';
+    if (!hideNoteMarker) next.push(...resolved);
     const noteText = annotation.note.trim().replace(/\s+/gu, ' ');
     if (!cinnabar || !resolved.length) continue;
     const placement = placeVerticalAnnotationNote(
@@ -225,8 +303,8 @@ function refreshBoxes() {
     );
     nextNotes.push({ id: annotation.id, text: noteText, ...placement });
   }
-  boxes.value = next;
-  inlineNotes.value = nextNotes;
+  if (!sameAnnotationBoxes(boxes.value, next)) boxes.value = next;
+  if (!sameInlineNotes(inlineNotes.value, nextNotes)) inlineNotes.value = nextNotes;
 }
 
 function scheduleBoxes() {
@@ -457,6 +535,7 @@ watch(
     annotations.current,
     annotations.revision,
     annotations.activeId,
+    settings.annotationDecoration,
     reader.currentBook?.id,
     reader.currentIndex,
     reader.activeBufferSlot,
@@ -487,6 +566,10 @@ watch(() => annotations.mode, active => {
     inlineEditDraft.value = '';
   }
 });
+
+watch(() => [reader.currentIndex, reader.activeBufferSlot], () => {
+  schedulePageTurnSettledRefresh(180);
+}, { flush: 'post' });
 
 onMounted(() => {
   document.addEventListener('selectionchange', scheduleSelection);
@@ -520,6 +603,8 @@ onBeforeUnmount(() => {
   if (selectionFrame) cancelAnimationFrame(selectionFrame);
   if (selectionSettleTimer) window.clearTimeout(selectionSettleTimer);
   if (selectionLateTimer) window.clearTimeout(selectionLateTimer);
+  if (pageTurnRecheckTimer) window.clearTimeout(pageTurnRecheckTimer);
+  if (pageTurnSettleTimer) window.clearTimeout(pageTurnSettleTimer);
   for (const root of observedShadowRoots) {
     root.removeEventListener('selectionchange', scheduleSelection);
     root.removeEventListener('touchend', scheduleSelectionSettled, true);
@@ -561,9 +646,21 @@ onBeforeUnmount(() => {
   border-radius: 0;
 }
 .reader-annotation-box.is-note {
-  background: color-mix(in oklab, #d97706 16%, transparent);
-  border-bottom: 2px dotted color-mix(in oklab, #d97706 80%, var(--md-on-surface));
-  border-radius: 0 0 3px 3px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid #c94c4c;
+  border-radius: 0;
+}
+.reader-annotation-box.is-note.is-note-box {
+  background: color-mix(in oklab, #d97706 13%, transparent);
+  border: 1.5px solid color-mix(in oklab, #c94c4c 82%, transparent);
+  border-radius: 3px;
+}
+.reader-annotation-box.is-note.is-note-none {
+  display: none;
+}
+.reader-annotation-box.is-note.is-active {
+  outline: none;
 }
 .reader-annotation-box.is-active {
   outline: 2px solid color-mix(in oklab, var(--md-primary) 82%, transparent);

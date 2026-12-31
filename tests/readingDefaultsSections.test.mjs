@@ -133,6 +133,23 @@ test('tts.resetSettings 还原语音参数与开关，保留 HTTP 预设及 acti
   assert.equal(tts.presets[0].id, preset.id);
 }));
 
+test('批注标记默认竖线、支持方框与无并持久化，恢复默认时回到竖线', () => withStoreEnv(({ settings }) => {
+  assert.equal(settings.annotationDecoration, 'line');
+  settings.setAnnotationDecoration('none');
+  assert.equal(settings.annotationDecoration, 'none');
+  assert.equal(localStorage.getItem('homura_annotation_decoration'), 'none');
+  settings.setAnnotationDecoration('box');
+  assert.equal(settings.annotationDecoration, 'box');
+  settings.setAnnotationDecoration('invalid');
+  assert.equal(settings.annotationDecoration, 'box');
+  settings.resetReaderDefaults();
+  assert.equal(settings.annotationDecoration, 'line');
+}));
+
+test('无效的批注标记设置回退为默认竖线', () => withStoreEnv(({ settings }) => {
+  assert.equal(settings.annotationDecoration, 'line');
+}, { homura_annotation_decoration: 'invalid' }));
+
 test('ui.requestSettingsSection 关闭阅读器抽屉并传递目标设置页', () => withStoreEnv(({ ui }) => {
   ui.openTts();
   assert.equal(ui.ttsOpen, true);

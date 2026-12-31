@@ -6,6 +6,8 @@ const columnCard = await readFile(new URL('../src/components/EpubColumnCard.vue'
 const scrollChapter = await readFile(new URL('../src/components/EpubScrollChapter.vue', import.meta.url), 'utf8');
 const webtoonView = await readFile(new URL('../src/components/WebtoonView.vue', import.meta.url), 'utf8');
 const overlay = await readFile(new URL('../src/components/ReaderAnnotationOverlay.vue', import.meta.url), 'utf8');
+const settingsDetail = await readFile(new URL('../src/components/SettingsReadingDetail.vue', import.meta.url), 'utf8');
+const readerSettings = await readFile(new URL('../src/components/ReaderSettingsDrawer.vue', import.meta.url), 'utf8');
 
 test('两种 EPUB Shadow DOM 宿主都把批注模式传给影子根样式', () => {
   for (const source of [columnCard, scrollChapter]) {
@@ -53,4 +55,28 @@ test('兼容只能通过组合选区读取 Shadow DOM 的 Android WebView', () =
   assert.match(overlay, /getComposedRanges/);
   assert.match(overlay, /function currentTextRange\(\)/);
   assert.match(overlay, /}, 280\);/);
+});
+
+test('批注标记支持竖线、方框与无三种样式并在设置页和阅读设置中可选', () => {
+  assert.match(overlay, /is-note-line/);
+  assert.match(overlay, /is-note-box/);
+  assert.match(overlay, /is-note-none/);
+  assert.match(overlay, /settings\.annotationDecoration/);
+  for (const source of [settingsDetail, readerSettings]) {
+    assert.match(source, /t\('批注样式'\)/);
+    assert.match(source, /annotationDecorationOptions/);
+    assert.match(source, /settings\.setAnnotationDecoration/);
+    assert.match(source, /t\('竖线'\)/);
+    assert.match(source, /t\('方框'\)/);
+    assert.match(source, /t\('无'\)/);
+  }
+});
+
+test('翻页过程中隐藏批注层并在转场结束后重新定位，避免批注闪烁', () => {
+  assert.match(overlay, /reader\.isPageTurnBusy\?\.\(\) === true/);
+  assert.match(overlay, /pageTurnRecheckTimer/);
+  assert.match(overlay, /schedulePageTurnSettledRefresh/);
+  assert.match(overlay, /pageTurnSettleTimer/);
+  assert.match(overlay, /sameAnnotationBoxes/);
+  assert.match(overlay, /:key="`\$\{box\.id\}-\$\{index\}`"/);
 });
