@@ -42,6 +42,13 @@ export interface AnnotationOverlayBox {
   hasNote: boolean;
 }
 
+export interface VerticalAnnotationNotePlacement {
+  left: number;
+  top: number;
+  fontSize: number;
+  maxHeight: number;
+}
+
 const ANNOTATIONS_STORAGE_KEY = 'homura_annotations_v1';
 const ANNOTATION_STYLES: AnnotationStyle[] = ['yellow', 'green', 'blue', 'pink', 'underline', 'note'];
 const MAX_QUOTE_CHARS = 4000;
@@ -316,4 +323,33 @@ export function annotationPageHint(annotation: BookAnnotation, pages: ReaderPage
     cursor += length;
   }
   return annotation.anchor.pageNumberHint ?? 0;
+}
+
+/**
+ * 竖排行间批注定位：把朱砂小注放在当前字列与右侧相邻字列之间的中线上；
+ * 字列紧贴视口右缘时退回左侧栏隙，避免小注被窗口裁掉。
+ */
+export function placeVerticalAnnotationNote(
+  box: Pick<AnnotationOverlayBox, 'left' | 'top' | 'width' | 'height'>,
+  baseFontSize: number,
+  lineHeightRatio: number,
+  viewportWidth: number,
+  viewportHeight: number
+): VerticalAnnotationNotePlacement {
+  const safeBase = Number.isFinite(baseFontSize) && baseFontSize > 0 ? baseFontSize : 18;
+  const ratio = Number.isFinite(lineHeightRatio) && lineHeightRatio > 0 ? lineHeightRatio : 1.68;
+  const fontSize = Math.max(9, Math.min(13, Math.round(safeBase * 0.42)));
+  const pitch = safeBase * ratio;
+  const columnCenter = box.left + box.width / 2;
+  let left = columnCenter + pitch / 2 - fontSize / 2;
+  if (left + fontSize > viewportWidth - 3) left = columnCenter - pitch / 2 - fontSize / 2;
+  left = Math.max(2, Math.min(Math.max(2, viewportWidth - fontSize - 2), left));
+  const top = Math.max(4, box.top);
+  const maxHeight = Math.max(fontSize * 2, Math.floor(viewportHeight - top - 18));
+  return {
+    left: Math.round(left * 10) / 10,
+    top: Math.round(top * 10) / 10,
+    fontSize,
+    maxHeight
+  };
 }

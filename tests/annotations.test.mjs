@@ -23,6 +23,7 @@ const {
   buildAnnotationAnchorFromRange,
   getChapterCompactText,
   listBookAnnotations,
+  placeVerticalAnnotationNote,
   resolveAnnotationBoxes,
   saveBookAnnotations
 } = await import('../src/services/annotations.ts');
@@ -111,4 +112,28 @@ test('批注按书保存、排序与读取，并校验损坏存储', () => {
   window.localStorage.setItem('homura_annotations_v1', '{broken');
   assert.deepEqual(listBookAnnotations('stored-book'), []);
   window.localStorage.removeItem('homura_annotations_v1');
+});
+
+test('竖排行间批注落在相邻字列中线并采用更小的朱砂字号', () => {
+  const placement = placeVerticalAnnotationNote(
+    { left: 100, top: 50, width: 30, height: 300 },
+    20,
+    1.6,
+    600,
+    800
+  );
+  assert.equal(placement.top, 50);
+  assert.equal(placement.fontSize, 9);
+  // 当前字列中心 115，列距 32，注文中心应位于两列中线 131。
+  assert.equal(placement.left + placement.fontSize / 2, 131);
+  assert.equal(placement.maxHeight, 732);
+
+  const rightEdge = placeVerticalAnnotationNote(
+    { left: 380, top: 20, width: 30, height: 100 },
+    20,
+    1.6,
+    400,
+    600
+  );
+  assert.ok(rightEdge.left + rightEdge.fontSize / 2 < 395, '右侧放不下时退回左侧栏隙');
 });

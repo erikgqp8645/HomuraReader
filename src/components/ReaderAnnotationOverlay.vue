@@ -7,6 +7,17 @@
       :class="[`is-${box.style}`, { 'is-active': box.id === annotations.activeId, 'has-note': box.hasNote }]"
       :style="{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }"
     ></i>
+    <span
+      v-for="note in inlineNotes"
+      :key="`inline-${note.id}`"
+      class="reader-annotation-inline-note"
+      :style="{
+        left: `${note.left}px`,
+        top: `${note.top}px`,
+        fontSize: `${note.fontSize}px`,
+        maxHeight: `${note.maxHeight}px`
+      }"
+    >{{ note.text }}</span>
   </div>
 
   <Teleport to="body">
@@ -68,7 +79,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
 import { useAnnotationStore } from '../stores/annotations.ts';
 import { useReaderStore } from '../stores/reader.ts';
-import { resolveAnnotationBoxes, type AnnotationOverlayBox, type AnnotationStyle } from '../services/annotations.ts';
+import {
+  placeVerticalAnnotationNote,
+  resolveAnnotationBoxes,
+  type AnnotationOverlayBox,
+  type AnnotationStyle
+} from '../services/annotations.ts';
+import { resolveLineHeight } from '../services/readerLayout.ts';
 import { useI18n } from '../composables/useI18n.ts';
 import MdIcon from './MdIcon.vue';
 
@@ -87,6 +104,14 @@ const { t } = useI18n();
 const annotations = useAnnotationStore();
 const reader = useReaderStore();
 const boxes = shallowRef<AnnotationOverlayBox[]>([]);
+const inlineNotes = shallowRef<Array<{
+  id: string;
+  text: string;
+  left: number;
+  top: number;
+  fontSize: number;
+  maxHeight: number;
+}>>([]);
 const pending = shallowRef<{ range: Range; rect: DOMRect } | null>(null);
 const noteOpen = ref(false);
 const noteDraft = ref('');
@@ -136,14 +161,32 @@ function refreshBoxes() {
   const viewport = props.viewport;
   if (disposed || !viewport || !annotations.supported) {
     boxes.value = [];
+    inlineNotes.value = [];
     return;
   }
   const next: AnnotationOverlayBox[] = [];
+  const nextNotes: typeof inlineNotes.value = [];
+  const verticalReading = reader.layoutConfig.verticalText === true && reader.layoutConfig.direction !== 'vertical';
+  const viewportRect = viewport.getBoundingClientRect();
+  const baseFontSize = Number(reader.layoutConfig.fontSize) || 18;
+  const lineHeightRatio = resolveLineHeight(reader.layoutConfig.lineHeight);
   for (const annotation of annotations.current) {
     if (annotation.bookId !== reader.currentBook?.id) continue;
-    next.push(...resolveAnnotationBoxes(annotation, viewport));
+    const resolved = resolveAnnotationBoxes(annotation, viewport);
+    next.push(...resolved);
+    const noteText = annotation.note.trim().replace(/\s+/gu, ' ');
+    if (!verticalReading || !noteText || !resolved.length) continue;
+    const placement = placeVerticalAnnotationNote(
+      resolved[0],
+      baseFontSize,
+      lineHeightRatio,
+      viewportRect.width,
+      viewportRect.height
+    );
+    nextNotes.push({ id: annotation.id, text: noteText, ...placement });
   }
   boxes.value = next;
+  inlineNotes.value = nextNotes;
 }
 
 function scheduleBoxes() {
@@ -243,6 +286,8 @@ watch(
     reader.layoutConfig.fontSize,
     reader.layoutConfig.lineHeight,
     reader.layoutConfig.fontFamily,
+    reader.layoutConfig.direction,
+    reader.layoutConfig.verticalText,
     reader.layoutConfig.pageMargin,
     reader.layoutConfig.pageMarginLeft,
     reader.layoutConfig.pageMarginRight,
@@ -330,6 +375,25 @@ onBeforeUnmount(() => {
 .reader-annotation-box.is-active {
   outline: 2px solid color-mix(in oklab, var(--md-primary) 82%, transparent);
   outline-offset: 1px;
+}
+
+.reader-annotation-inline-note {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  color: #b91c1c;
+  font-family: var(--reader-font-family, serif);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:global(html[data-mode="dark"]) .reader-annotation-inline-note {
+  color: #ff8a80;
 }
 
 :global(.reader-annotation-toolbar) {
