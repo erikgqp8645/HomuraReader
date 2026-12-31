@@ -36,7 +36,21 @@ test('批注模式阻止 Android 原生长按菜单遮住应用批注工具条',
   const handlerEnd = overlay.indexOf('\nfunction ', handlerStart + 1);
   const handlerBody = overlay.slice(handlerStart, handlerEnd);
   assert.match(handlerBody, /annotations\.mode/);
-  assert.match(handlerBody, /event\.composedPath\(\)\.includes\(viewport\)/);
+  assert.match(handlerBody, /event\.composedPath\?\.\(\)\.includes\(viewport\)/);
   assert.match(handlerBody, /event\.preventDefault\(\)/);
   assert.match(handlerBody, /scheduleSelectionSettled\(\)/);
+});
+
+test('Shadow Root 内部的选区变化也会触发批注工具条更新', () => {
+  assert.match(overlay, /function readerShadowRoots\(\)/);
+  assert.match(overlay, /root\.addEventListener\('selectionchange', scheduleSelection\)/);
+  assert.match(overlay, /root\.addEventListener\('contextmenu', onReaderContextMenu, true\)/);
+  assert.match(overlay, /syncShadowRootSelectionListeners\(\);/);
+});
+
+test('兼容只能通过组合选区读取 Shadow DOM 的 Android WebView', () => {
+  assert.match(overlay, /function composedShadowRange/);
+  assert.match(overlay, /getComposedRanges/);
+  assert.match(overlay, /function currentTextRange\(\)/);
+  assert.match(overlay, /}, 280\);/);
 });

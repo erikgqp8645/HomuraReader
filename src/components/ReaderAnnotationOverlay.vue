@@ -153,10 +153,12 @@ let resizeObserver: ResizeObserver | null = null;
 let frame = 0;
 let selectionFrame = 0;
 let selectionSettleTimer = 0;
+let selectionLateTimer = 0;
 let pendingKey = '';
 let disposed = false;
 
 type SelectionCapableShadowRoot = ShadowRoot & { getSelection?: () => Selection | null };
+const observedShadowRoots = new Set<SelectionCapableShadowRoot>();
 
 const pendingQuote = computed(() => pending.value?.range.toString().trim() || '');
 const inlineEditing = computed(() => annotations.current.find(item => item.id === inlineEditingId.value) || null);
@@ -232,14 +234,22 @@ function scheduleBoxes() {
   frame = requestAnimationFrame(refreshBoxes);
 }
 
-function shadowTextSelections(): Selection[] {
+function readerShadowRoots(): SelectionCapableShadowRoot[] {
   const viewport = props.viewport;
   if (!viewport) return [];
-  const selections: Selection[] = [];
+  const roots: SelectionCapableShadowRoot[] = [];
   for (const host of viewport.querySelectorAll<HTMLElement>('.epub-shadow-host')) {
     const shadow = host.shadowRoot as SelectionCapableShadowRoot | null;
+    if (shadow) roots.push(shadow);
+  }
+  return roots;
+}
+
+function shadowTextSelections(): Selection[] {
+  const selections: Selection[] = [];
+  for (const shadow of readerShadowRoots()) {
     try {
-      const selection = shadow?.getSelection?.();
+      const selection = shadow.getSelection?.();
       if (selection?.rangeCount && !selection.isCollapsed && selection.toString().trim()) {
         selections.push(selection);
       }
@@ -250,12 +260,61 @@ function shadowTextSelections(): Selection[] {
   return selections;
 }
 
-function currentTextSelection(): Selection | null {
-  const documentSelection = window.getSelection?.() || null;
-  if (documentSelection?.rangeCount && !documentSelection.isCollapsed && documentSelection.toString().trim()) {
-    return documentSelection;
+function selectionHasText(selection: Selection | null): selection is Selection {
+  return Boolean(selection?.rangeCount && !selection.isCollapsed && selection.toString().trim());
+}
+
+function composedShadowRange(selection: Selection | null): Range | null {
+  if (!selection) return null;
+  const roots = readerShadowRoots();
+  if (!roots.length) return null;
+  const getComposedRanges = (selection as unknown as {
+    getComposedRanges?: (...args: unknown[]) => StaticRange[];
+  }).getComposedRanges;
+  if (typeof getComposedRanges !== 'function') return null;
+  const attempts: unknown[][] = [[...roots], [{ shadowRoots: roots }]];
+  for (const args of attempts) {
+    try {
+      const ranges = getComposedRanges.apply(selection, args);
+      for (const staticRange of ranges || []) {
+        const range = document.createRange();
+        range.setStart(staticRange.startContainer, staticRange.startOffset);
+        range.setEnd(staticRange.endContainer, staticRange.endOffset);
+        if (range.toString().trim()) return range;
+      }
+    } catch {
+      // 不同 Chromium 版本对 getComposedRanges 的参数形式不同，继续尝试兼容写法。
+    }
   }
-  return shadowTextSelections()[0] || documentSelection;
+  return null;
+}
+
+function currentTextRange(): Range | null {
+  const documentSelection = window.getSelection?.() || null;
+  if (selectionHasText(documentSelection)) {
+    return documentSelection.getRangeAt(0);
+  }
+  const shadowSelection = shadowTextSelections()[0];
+  if (shadowSelection) return shadowSelection.getRangeAt(0);
+  return composedShadowRange(documentSelection);
+}
+
+function syncShadowRootSelectionListeners() {
+  const activeRoots = new Set(readerShadowRoots());
+  for (const root of Array.from(observedShadowRoots)) {
+    if (activeRoots.has(root)) continue;
+    root.removeEventListener('selectionchange', scheduleSelection);
+    root.removeEventListener('touchend', scheduleSelectionSettled, true);
+    root.removeEventListener('contextmenu', onReaderContextMenu, true);
+    observedShadowRoots.delete(root);
+  }
+  for (const root of activeRoots) {
+    if (observedShadowRoots.has(root)) continue;
+    root.addEventListener('selectionchange', scheduleSelection);
+    root.addEventListener('touchend', scheduleSelectionSettled, true);
+    root.addEventListener('contextmenu', onReaderContextMenu, true);
+    observedShadowRoots.add(root);
+  }
 }
 
 function clearSelection() {
@@ -269,13 +328,12 @@ function updatePendingSelection() {
   selectionFrame = 0;
   if (!annotations.mode || noteOpen.value) return;
   const viewport = props.viewport;
-  const selection = currentTextSelection();
-  if (!viewport || !selection || selection.isCollapsed || !selection.rangeCount) {
+  const range = currentTextRange();
+  if (!viewport || !range) {
     pendingKey = '';
     pending.value = null;
     return;
   }
-  const range = selection.getRangeAt(0);
   if (!range.toString().trim()) {
     pendingKey = '';
     pending.value = null;
@@ -312,11 +370,24 @@ function scheduleSelectionSettled() {
     selectionSettleTimer = 0;
     scheduleSelection();
   }, 80);
+  if (selectionLateTimer) window.clearTimeout(selectionLateTimer);
+  selectionLateTimer = window.setTimeout(() => {
+    selectionLateTimer = 0;
+    scheduleSelection();
+  }, 280);
 }
 
-function onReaderContextMenu(event: MouseEvent) {
+function onReaderContextMenu(event: Event) {
   const viewport = props.viewport;
-  if (!annotations.mode || !viewport || !event.composedPath().includes(viewport)) return;
+  if (!annotations.mode || !viewport) return;
+  const pointer = event as MouseEvent;
+  const rect = viewport.getBoundingClientRect();
+  const pathContainsViewport = event.composedPath?.().includes(viewport);
+  const coordinatesInsideViewport = pointer.clientX >= rect.left
+    && pointer.clientX <= rect.right
+    && pointer.clientY >= rect.top
+    && pointer.clientY <= rect.bottom;
+  if (!pathContainsViewport && !coordinatesInsideViewport) return;
   // Android 的原生文本菜单会盖在选区上方，正好遮住应用自己的批注工具条。
   // 批注模式下保留选区并阻止系统菜单，让 HOMURA 工具条直接接管。
   event.preventDefault();
@@ -377,6 +448,7 @@ function saveInlineEdit() {
 
 function onViewportMutation(records: MutationRecord[]) {
   if (records.every(record => record.target instanceof Element && Boolean(record.target.closest('.reader-annotation-layer')))) return;
+  syncShadowRootSelectionListeners();
   scheduleBoxes();
 }
 
@@ -399,6 +471,7 @@ watch(
     props.viewport
   ],
   () => {
+    syncShadowRootSelectionListeners();
     scheduleBoxes();
     scheduleSelection();
   },
@@ -432,6 +505,7 @@ onMounted(() => {
     viewport.addEventListener('scroll', scheduleBoxes, true);
     viewport.addEventListener('load', scheduleBoxes, true);
   }
+  syncShadowRootSelectionListeners();
   scheduleBoxes();
 });
 
@@ -445,6 +519,13 @@ onBeforeUnmount(() => {
   if (frame) cancelAnimationFrame(frame);
   if (selectionFrame) cancelAnimationFrame(selectionFrame);
   if (selectionSettleTimer) window.clearTimeout(selectionSettleTimer);
+  if (selectionLateTimer) window.clearTimeout(selectionLateTimer);
+  for (const root of observedShadowRoots) {
+    root.removeEventListener('selectionchange', scheduleSelection);
+    root.removeEventListener('touchend', scheduleSelectionSettled, true);
+    root.removeEventListener('contextmenu', onReaderContextMenu, true);
+  }
+  observedShadowRoots.clear();
   observer?.disconnect();
   resizeObserver?.disconnect();
   props.viewport?.removeEventListener('scroll', scheduleBoxes, true);
