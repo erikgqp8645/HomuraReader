@@ -1,5 +1,6 @@
 import type { Book, ChapterItem } from '../types.ts';
 import { extractChapterTextBlocks } from './ttsText.ts';
+import { canonicalizeChineseText } from './chineseConversion.ts';
 import {
   compactSearchText,
   normalizeSearchText,
@@ -66,7 +67,7 @@ function createTextUnit(
   const text = extractChapterTextBlocks(chapterMarkup(chapter))
     .map(block => block.text)
     .join('\n');
-  const normalized = normalizeSearchText(text);
+  const normalized = normalizeSearchText(canonicalizeChineseText(text));
   return {
     id,
     kind: 'text',

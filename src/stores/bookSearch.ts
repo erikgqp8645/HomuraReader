@@ -18,6 +18,7 @@ import {
   type SearchTextUnit
 } from '../services/bookSearchCore.ts';
 import { extractBookSearchUnits } from '../services/bookSearchSource.ts';
+import { canonicalizeChineseText, convertChineseText } from '../services/chineseConversion.ts';
 import { useReaderStore } from './reader.ts';
 import { useUiStore } from './ui.ts';
 
@@ -128,17 +129,25 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
   function materializeHit(unit: SearchTextUnit, match: WorkerSearchMatch, unitIndex: number): BookSearchHit {
     const compactOffset = compactOffsetAt(unit.normalized.text, match.start);
     const compactText = unit.normalized.text.slice(match.start, match.end).replaceAll(' ', '');
+    const snippet = buildSearchSnippet(unit.text, unit.normalized, match);
+    const variant = reader.layoutConfig.scriptVariant;
     return {
       id: `${revision}:${unit.id}:${match.start}:${match.end}`,
       unitIndex,
       kind: unit.kind,
       chapterIndex: unit.chapterIndex,
       pageIndex: unit.pageIndex,
-      chapterTitle: unit.chapterTitle,
+      chapterTitle: variant && variant !== 'original' ? convertChineseText(unit.chapterTitle, variant) : unit.chapterTitle,
       compactText,
       compactOffset,
       pageNumber: unit.kind === 'pdf' && Number.isInteger(unit.pageIndex) ? Number(unit.pageIndex) + 1 : undefined,
-      snippet: buildSearchSnippet(unit.text, unit.normalized, match),
+      snippet: variant && variant !== 'original'
+        ? {
+            before: convertChineseText(snippet.before, variant),
+            match: convertChineseText(snippet.match, variant),
+            after: convertChineseText(snippet.after, variant)
+          }
+        : snippet,
       pdfRects: unit.kind === 'pdf' ? pdfRectsForMatch(unit, match) : undefined
     };
   }
@@ -162,7 +171,7 @@ export const useBookSearchStore = defineStore('bookSearch', () => {
   }
 
   function runSearch() {
-    const normalizedQuery = normalizeSearchQuery(query.value);
+    const normalizedQuery = canonicalizeChineseText(normalizeSearchQuery(query.value));
     if (!normalizedQuery || !client || !units.length) {
       if (!normalizedQuery) {
         compactHits = [];

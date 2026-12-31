@@ -94,6 +94,7 @@ import {
   extractChapterSegments,
   findSegmentByTextPrefix
 } from '../services/ttsText.ts';
+import { convertChineseText, convertHtmlTextNodes } from '../services/chineseConversion.ts';
 import type {
   TtsBreakpoint,
   TtsEngineAdapter,
@@ -354,9 +355,10 @@ export const useTtsStore = defineStore('tts', () => {
 
   function snapshotChapterEntries(chapters: ChapterItem[] | null | undefined): CachedChapterEntry[] {
     if (!Array.isArray(chapters)) return [];
+    const variant = useReaderStore().layoutConfig.scriptVariant;
     return chapters.map((chap, idx) => ({
-      title: String(chap?.title || `第 ${idx + 1} 章`),
-      html: String(chap?.shadowHtml ?? chap?.htmlContent ?? chap?.html ?? ''),
+      title: convertChineseText(String(chap?.title || `第 ${idx + 1} 章`), variant),
+      html: convertHtmlTextNodes(String(chap?.shadowHtml ?? chap?.htmlContent ?? chap?.html ?? ''), variant),
       chmLazy: chap?.chmLazy === true,
       ...(typeof chap?.sourceChapterIndex === 'number' ? { sourceChapterIndex: chap.sourceChapterIndex } : {})
     }));
@@ -2028,7 +2030,7 @@ export const useTtsStore = defineStore('tts', () => {
         const plans: AudiobookChapterPlan[] = [];
         for (let i = 0; i < chapters.length; i++) {
           const ch = chapters[i];
-          const html = String(ch?.shadowHtml ?? ch?.htmlContent ?? ch?.html ?? '');
+          const html = convertHtmlTextNodes(String(ch?.shadowHtml ?? ch?.htmlContent ?? ch?.html ?? ''), reader.layoutConfig.scriptVariant);
           const segs = html
             ? extractChapterSegments(html, i, {
               preferRubyText: settings.value.preferRubyText,
@@ -2039,7 +2041,7 @@ export const useTtsStore = defineStore('tts', () => {
           plans.push(buildChapterAudiobookPlan({
             bookId: meta.id,
             chapterIndex: i,
-            chapterTitle: String(ch?.title || `第 ${i + 1} 章`),
+            chapterTitle: convertChineseText(String(ch?.title || `第 ${i + 1} 章`), reader.layoutConfig.scriptVariant),
             segments: segs,
             provider: prov,
             fallbackPresetId: activePreset.value?.id,

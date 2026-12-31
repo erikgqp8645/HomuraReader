@@ -130,6 +130,7 @@ import { epubLinkAtPoint } from '../services/epubLinks.ts';
 import { readerImageAtPoint, shouldOpenPreviewOnTap } from '../services/readerImagePreview.ts';
 import { classifyReaderGesture } from '../services/readerGestures.ts';
 import { logRuntimeOperation } from '../services/runtimeLogs.ts';
+import { convertChineseText } from '../services/chineseConversion.ts';
 import { createPageTurn, type PageTurnController } from '../services/pageTurn.ts';
 import { captureMangaSnapshot, captureNativeStageSnapshot, createPageSnapshotCache, type PageSnapshotTexture, type SnapshotPageNumbers } from '../services/pageSnapshot.ts';
 import { disposeWebGLCurlRenderer } from '../services/pageTurnWebGL.ts';
@@ -612,17 +613,18 @@ let stageResizeObserver: ResizeObserver | null = null;
 const isManga = computed(() => reader.currentBook && reader.currentBook.type === 'manga');
 const runningHeaderTitle = computed(() => {
   if (isManga.value) return '';
+  const variant = reader.layoutConfig.scriptVariant;
   const bookTitle = reader.currentBook?.title || '';
   const page = reader.activePages[reader.currentIndex];
   const explicit = String(page?.chapterTitle || '').trim();
-  if (explicit && explicit !== bookTitle) return explicit;
+  if (explicit && explicit !== bookTitle) return convertChineseText(explicit, variant);
   const chapters = reader.currentBook?.chapters;
   const chapterIndex = page?.chapterIndex;
   if (chapters && Number.isInteger(chapterIndex)) {
     const title = String(chapters[chapterIndex as number]?.title || '').trim();
-    if (title && title !== bookTitle) return title;
+    if (title && title !== bookTitle) return convertChineseText(title, variant);
   }
-  return bookTitle;
+  return convertChineseText(bookTitle, variant);
 });
 
 // 纸面几何：变量挂在舞台上，两个 buffer 槽位与纸页共同继承。

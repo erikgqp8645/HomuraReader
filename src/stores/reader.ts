@@ -1758,6 +1758,15 @@ export const useReaderStore = defineStore('reader', () => {
     touchProgress();
   }
 
+  function setScriptVariant(value: string) {
+    if (!currentBook.value || !SCRIPT_VARIANTS.includes(value)) return;
+    if (currentBook.value.type === 'manga' || currentBook.value.format === 'pdf') return;
+    if (layoutConfig.scriptVariant === value) return;
+    layoutConfig.scriptVariant = value as ReaderLayout['scriptVariant'];
+    recalculateNovelPaginationAndRender();
+    touchProgress();
+  }
+
   async function setCustomCover(file: File | null) {
     const id = currentBook.value?.id;
     if (!id) return;
@@ -2295,6 +2304,7 @@ export const useReaderStore = defineStore('reader', () => {
     setPageMargins,
     setVerticalText,
     setReadingStyle,
+    setScriptVariant,
     setFollowBookLayout,
     setCustomCover,
     goNextPage,

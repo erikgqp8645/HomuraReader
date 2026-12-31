@@ -121,6 +121,13 @@
             </span>
           </button>
           <SettingsSelectRow :label="t('行距')" :model-value="config.lineHeight" :options="lineHeightOptions" @update:model-value="value => reader.setLineHeight(String(value))" />
+          <MdSegmentedRow
+            class="reader-settings-row reader-settings-segment-row"
+            label="简繁转换"
+            :model-value="config.scriptVariant || 'original'"
+            :options="scriptVariantOptions"
+            @update:model-value="value => reader.setScriptVariant(String(value))"
+          />
         </section>
 
         <section class="reader-settings-card reader-settings-margins" aria-labelledby="reader-margin-label">
@@ -430,6 +437,12 @@ const writingModes = [
 const readingStyleOptions = [
   { value: 'modern', label: '现代', title: '现代书页排版' },
   { value: 'classic', label: '古籍', title: '竖排右起、版框界栏与朱砂标点' }
+];
+
+const scriptVariantOptions = [
+  { value: 'original', label: '原文', title: '保持书源文字' },
+  { value: 'simplified', label: '简体', title: '以词为单位转换为简体中文' },
+  { value: 'traditional', label: '繁体', title: '以词为单位转换为繁体中文（台湾标准）' }
 ];
 
 const transitionOptions = TRANSITION_OPTIONS.map(({ value, label }) => ({ value, label }));

@@ -14,6 +14,7 @@ import { isAndroid } from './platform.ts';
 import { createEpubColumnPaginator, shouldUseEpubColumns } from './epubColumns.ts';
 import { protectInlineFootnoteMarkers, protectInlineFootnoteMarkersHtml } from './epubFootnotes.ts';
 import { decorateClassicPunctuationHtml } from './classicTypography.ts';
+import { convertChaptersForDisplay } from './chineseConversion.ts';
 import { isIgnorableInlineAnchor, isTocLinkNode, normalizeInlineLinkLists } from './sanitize.ts';
 import type { Book, ChapterItem, ReaderPage, ReaderLayoutConfig } from '../types.ts';
 
@@ -1181,7 +1182,7 @@ export function createNovelPaginator(book: Book, layoutConfig: ReaderLayoutConfi
     return createEpubColumnPaginator(book, layoutConfig, measurer) as unknown as NovelPaginatorBase;
   }
   const sourceChapters = book.chapters;
-  const chapters = sourceChapters || [];
+  const chapters = convertChaptersForDisplay(sourceChapters || [], layoutConfig.scriptVariant);
   const metrics = computeNovelMetrics(layoutConfig);
   const entry = novelPageCache.get(book);
   const layouts = entry?.chapters === sourceChapters ? entry?.layouts : undefined;
@@ -1334,7 +1335,7 @@ export function* buildActivePageSteps(book: Book, layoutConfig: ReaderLayoutConf
   }
 
   if (layoutConfig.direction === 'vertical') {
-    return (book.chapters || []).map((chap: ChapterItem, idx) => ({
+    return convertChaptersForDisplay(book.chapters || [], layoutConfig.scriptVariant).map((chap: ChapterItem, idx) => ({
       pageNumber: idx + 1,
       title: chap.title || `第 ${idx + 1} 节`,
       html: chap.chmLazy ? '' : protectInlineFootnoteMarkersHtml(chap.htmlContent || ''),

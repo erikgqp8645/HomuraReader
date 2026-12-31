@@ -4,6 +4,7 @@ import {
   type SearchTarget
 } from './bookSearchCore.ts';
 import { isFootnoteSupText } from './ttsText.ts';
+import { canonicalizeChineseText } from './chineseConversion.ts';
 
 interface CompactDomChar {
   node: Text;
@@ -60,13 +61,14 @@ function compactCharactersForRoot(root: Node, viewport: HTMLElement) {
   const entries: CompactDomChar[] = [];
   for (const node of textNodes) {
     const normalized = normalizeSearchText(node.data || '');
-    for (let index = 0; index < normalized.text.length; index++) {
-      if (normalized.text[index] === ' ') continue;
-      compact += normalized.text[index];
+    const canonical = canonicalizeChineseText(normalized.text);
+    for (let index = 0; index < canonical.length; index++) {
+      if (canonical[index] === ' ') continue;
+      compact += canonical[index];
       entries.push({
         node,
-        start: normalized.starts[index],
-        end: normalized.ends[index]
+        start: normalized.starts[Math.min(index, normalized.starts.length - 1)],
+        end: normalized.ends[Math.min(index, normalized.ends.length - 1)]
       });
     }
   }

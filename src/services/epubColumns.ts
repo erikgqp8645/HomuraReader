@@ -9,6 +9,7 @@
 import { buildEpubBaseCss, buildEpubUserOverrideCss, type EpubUserOverrideOptions } from './epubCss.ts';
 import { protectInlineFootnoteMarkers } from './epubFootnotes.ts';
 import { resolveFontStack, resolveLineHeight, resolveReaderMetrics } from './readerLayout.ts';
+import { convertChaptersForDisplay } from './chineseConversion.ts';
 import type { Book, ChapterItem, ReaderLayoutConfig, ReaderPage } from '../types.ts';
 
 /** 单页多栏视口内的隐形栏间距：防止相邻栏内容渗入当前裁剪视口。 */
@@ -559,7 +560,7 @@ function computeEpubColumnMetrics(layoutConfig: ReaderLayoutConfig) {
     compact: vw < 900
   });
   const vertical = layoutConfig.verticalText === true && layoutConfig.direction !== 'vertical';
-  const geometry = resolveEpubColumnGeometry(metrics.textWidth, metrics.textHeight, vertical);
+  const geometry = resolveEpubColumnGeometry(metrics.proseWidth ?? metrics.textWidth, metrics.proseHeight ?? metrics.textHeight, vertical);
   const cacheKey = [
     'epub-col',
     metrics.textWidth,
@@ -570,7 +571,8 @@ function computeEpubColumnMetrics(layoutConfig: ReaderLayoutConfig) {
     layoutConfig.latinFontFamily || 'follow',
     layoutConfig.lineHeight || 'normal',
     layoutConfig.pageMargin || 'normal',
-    vertical ? 'vertical-rl' : 'horizontal-tb'
+    vertical ? 'vertical-rl' : 'horizontal-tb',
+    layoutConfig.scriptVariant || 'original'
   ].join('|');
   return { geometry, cacheKey };
 }
@@ -582,7 +584,7 @@ export function createEpubColumnPaginator(
   measurer: HTMLElement
 ): EpubColumnPaginator {
   const sourceChapters = book.chapters;
-  const chapters = sourceChapters || [];
+  const chapters = convertChaptersForDisplay(sourceChapters || [], layoutConfig.scriptVariant);
   const { geometry, cacheKey } = computeEpubColumnMetrics(layoutConfig);
   const entry = epubColumnPageCache.get(book);
   const layouts = entry?.chapters === sourceChapters ? entry?.layouts : undefined;
