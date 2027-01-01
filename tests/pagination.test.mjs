@@ -319,6 +319,68 @@ test('竖排长段落可跨页保留富文本和 emoji，纯文本快路径不�
   }
 });
 
+function makeListMeasurer(vertical = false) {
+  const measurer = document.createElement('div');
+  if (vertical) measurer.style.writingMode = 'vertical-rl';
+  const extent = {
+    get() {
+      const top = this.firstElementChild;
+      if (!top) return 0;
+      if (top.tagName === 'UL' || top.tagName === 'OL') {
+        return Array.from(top.children).reduce((sum, item) => sum + Math.max(40, (item.textContent || '').length * 5), 0);
+      }
+      if (top.tagName === 'LI') return (this.textContent || '').length * 5;
+      return 0;
+    }
+  };
+  if (vertical) Object.defineProperty(measurer, 'scrollWidth', extent);
+  else Object.defineProperty(measurer, 'scrollHeight', extent);
+  return measurer;
+}
+
+test('Markdown 长列表按列表项分页，横排和竖排都不会把列表挤出页面', () => {
+  for (const vertical of [false, true]) {
+    const items = Array.from({ length: 6 }, (_, index) => `<li>第${index + 1}条内容甲乙</li>`).join('');
+    const parts = splitLongParagraph(`<ul>${items}</ul>`, makeListMeasurer(vertical), 110);
+    assert.ok(parts.length >= 3, '长列表应分成多页');
+    const contents = [];
+    for (const part of parts) {
+      const box = document.createElement('div');
+      box.innerHTML = part;
+      const list = box.firstElementChild;
+      assert.equal(list?.tagName, 'UL');
+      assert.ok(list.children.length >= 1 && list.children.length <= 2, '每页列表项数应受页面空间限制');
+      contents.push(...Array.from(list.children).map(item => item.textContent));
+    }
+    assert.deepEqual(contents, Array.from({ length: 6 }, (_, index) => `第${index + 1}条内容甲乙`));
+  }
+});
+
+test('Markdown 有序列表跨页保留连续编号，超长单项续页不重复序号', () => {
+  const ordered = '<ol start="3"><li>甲1</li><li>乙2</li><li>丙3</li><li>丁4</li><li>戊5</li></ol>';
+  const orderedParts = splitLongParagraph(ordered, makeListMeasurer(false), 110);
+  assert.deepEqual(orderedParts.map(part => {
+    const box = document.createElement('div');
+    box.innerHTML = part;
+    return box.firstElementChild?.getAttribute('start');
+  }), ['3', '5', '7']);
+
+  const longText = '这是一条非常长的列表项内容，'.repeat(20);
+  const longParts = splitLongParagraph(`<ul><li>${longText}</li></ul>`, makeListMeasurer(true), 110);
+  assert.ok(longParts.length > 1, '超长列表项也应跨页拆分');
+  let rebuilt = '';
+  longParts.forEach((part, index) => {
+    const box = document.createElement('div');
+    box.innerHTML = part;
+    const list = box.firstElementChild;
+    assert.equal(list?.tagName, 'UL');
+    assert.equal(list.children.length, 1);
+    if (index > 0) assert.ok(list.firstElementChild.classList.contains('md-list-continuation'));
+    rebuilt += list.textContent;
+  });
+  assert.equal(rebuilt, longText);
+});
+
 test('增量测量分页保持段落顺序且不丢正文', () => {
   const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   const originalHeight = Object.getOwnPropertyDescriptor(document.documentElement, 'clientHeight');

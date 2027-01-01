@@ -83,6 +83,9 @@
       margin-bottom: 0.35em;
       text-indent: 0;
     }
+    .epub-content li.md-list-continuation {
+      list-style: none;
+    }
     .epub-content .task-list-item {
       list-style: none;
       margin-left: -1.1em;

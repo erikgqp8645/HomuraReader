@@ -596,7 +596,7 @@ export function finishPagination<T>(steps: Generator<void, T>): T {
   return result.value;
 }
 
-const SPLITTABLE_BLOCK_TAGS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'LI', 'PRE']);
+const SPLITTABLE_BLOCK_TAGS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'LI', 'PRE', 'UL', 'OL']);
 
 function* splitLongTableSteps(table: HTMLTableElement, measurer: HTMLElement, maxHeight: number): Generator<void, string[]> {
   let caption: Element | null = null;
@@ -708,6 +708,88 @@ function* splitLongTableSteps(table: HTMLTableElement, measurer: HTMLElement, ma
   return parts;
 }
 
+function listChunkHtml(list: Element, items: Element[], startIndex: number, firstPart: boolean, continuation = false) {
+  const clone = list.cloneNode(false) as Element;
+  if (!firstPart) clone.removeAttribute('id');
+  if (clone.tagName === 'OL') {
+    const rawStart = list.getAttribute('start');
+    const baseStart = rawStart !== null && Number.isFinite(Number(rawStart)) ? Number(rawStart) : 1;
+    const offset = list.hasAttribute('reversed') ? -startIndex : startIndex;
+    clone.setAttribute('start', String(baseStart + offset));
+  }
+  items.forEach((item, index) => {
+    const li = item.cloneNode(true) as Element;
+    if (continuation && index === 0) li.classList.add('md-list-continuation');
+    clone.appendChild(li);
+  });
+  return clone;
+}
+
+function* splitLongListSteps(list: Element, measurer: HTMLElement, maxHeight: number): Generator<void, string[]> {
+  const items = Array.from(list.children).filter(child => child.tagName === 'LI');
+  const otherChildren = Array.from(list.children).filter(child => child.tagName !== 'LI');
+  if (!items.length || otherChildren.length) return [list.outerHTML];
+
+  const parts: string[] = [];
+  let index = 0;
+
+  while (index < items.length) {
+    let low = 1;
+    let high = items.length - index;
+    let fit = 0;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const html = listChunkHtml(list, items.slice(index, index + middle), index, index === 0).outerHTML;
+      measurer.innerHTML = html;
+      if (measureBlockExtent(measurer) <= maxHeight) {
+        fit = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+
+    if (fit > 0) {
+      parts.push(listChunkHtml(list, items.slice(index, index + fit), index, index === 0).outerHTML);
+      index += fit;
+      yield;
+      continue;
+    }
+
+    // 单个列表项也超过一页时，继续拆该项内容；续页不重复圆点或序号。
+    const single = listChunkHtml(list, [items[index]], index, index === 0);
+    const li = single.firstElementChild;
+    let liParts = [items[index].outerHTML];
+    if (li) liParts = yield* splitLongParagraphSteps(li.outerHTML, measurer, maxHeight);
+    if (liParts.length <= 1) {
+      parts.push(single.outerHTML);
+      index++;
+      yield;
+      continue;
+    }
+    for (let partIndex = 0; partIndex < liParts.length; partIndex++) {
+      const wrapper = list.cloneNode(false) as Element;
+      if (index !== 0 || partIndex !== 0) wrapper.removeAttribute('id');
+      if (wrapper.tagName === 'OL') {
+        const rawStart = list.getAttribute('start');
+        const baseStart = rawStart !== null && Number.isFinite(Number(rawStart)) ? Number(rawStart) : 1;
+        const offset = list.hasAttribute('reversed') ? -index : index;
+        wrapper.setAttribute('start', String(baseStart + offset));
+      }
+      const partBox = document.createElement('div');
+      partBox.innerHTML = liParts[partIndex];
+      const partLi = partBox.firstElementChild;
+      if (!partLi) continue;
+      if (partIndex > 0) partLi.classList.add('md-list-continuation');
+      wrapper.appendChild(partLi);
+      parts.push(wrapper.outerHTML);
+      yield;
+    }
+    index++;
+  }
+  return parts;
+}
+
 export function splitLongParagraph(html: string, measurer: HTMLElement, maxHeight: number) {
   return finishPagination(splitLongParagraphSteps(html, measurer, maxHeight));
 }
@@ -720,6 +802,10 @@ function* splitLongParagraphSteps(html: string, measurer: HTMLElement, maxHeight
 
   if (source.tagName === 'TABLE') {
     return yield* splitLongTableSteps(source as HTMLTableElement, measurer, maxHeight);
+  }
+
+  if (source.tagName === 'UL' || source.tagName === 'OL') {
+    return yield* splitLongListSteps(source, measurer, maxHeight);
   }
 
   if (!SPLITTABLE_BLOCK_TAGS.has(source.tagName) || source.querySelector('img, svg, image')) return [html];
